@@ -25,18 +25,35 @@ def join(base: pd.DataFrame, other: pd.DataFrame | None, key: str) -> pd.DataFra
     return base.merge(other, on=key, how="left")
 
 
+# The FBI API returns zeros (not blanks) for agencies that didn't submit data: e.g. the
+# Jackson, Orlando and New Orleans police departments show 0 violent and 0 property crimes.
+# An agency serving 1,000+ people with zero of both is treated as not reporting.
+ZERO_MEANS_MISSING_ABOVE_POP = 1_000
+# If agencies covering less than 75% of a metro's agency population reported, the metro's
+# rate is left blank (the engine fills it with the median and flags it as estimated).
+MIN_REPORTING_POP_SHARE = 0.75
+
+
 def crime_by_metro() -> pd.DataFrame | None:
     c = load("fbi_crime_agency")
     if c is None:
         return None
-    r = c[c["reported"] & c["population"].gt(0)]
+    c = c[c["population"].gt(0)].copy()
+    all_zero = c["violent_count"].eq(0) & c["property_count"].eq(0)
+    c["reported"] = c["reported"] & ~(all_zero & c["population"].ge(ZERO_MEANS_MISSING_ABOVE_POP))
+    r = c[c["reported"]]
     g = r.groupby("cbsa_code")
     out = pd.DataFrame({
         "violent_per_100k": g["violent_count"].sum() / g["population"].sum() * 1e5,
         "property_per_100k": g["property_count"].sum() / g["population"].sum() * 1e5,
         "crime_agencies_reporting": g.size(),
         "crime_agencies_total": c.groupby("cbsa_code").size(),
+        "crime_pop_coverage": g["population"].sum() / c.groupby("cbsa_code")["population"].sum(),
     }).reset_index()
+    out["crime_pop_coverage"] = out["crime_pop_coverage"].fillna(0)
+    low = out["crime_pop_coverage"] < MIN_REPORTING_POP_SHARE
+    out.loc[low, ["violent_per_100k", "property_per_100k"]] = float("nan")
+    print(f"  crime: {int(low.sum())} metros blanked (<{MIN_REPORTING_POP_SHARE:.0%} of population reporting)")
     return out
 
 
