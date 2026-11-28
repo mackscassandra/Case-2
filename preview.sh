@@ -29,7 +29,19 @@ if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$SUM" ]; then
 fi
 
 # Background: keep pulling the ui branch so the page follows Claude's pushes.
-( while true; do sleep 15; git pull -q --ff-only origin ui >/dev/null 2>&1 || true; done ) &
+# After a pull that brings new commits, touch the app file so Streamlit's watcher reloads it
+# (git's file replacement isn't always noticed on macOS). Theme changes in .streamlit/ still need a restart.
+( while true; do
+    sleep 15
+    before=$(git rev-parse HEAD)
+    git pull -q --ff-only origin ui >/dev/null 2>&1 || true
+    if [ "$(git rev-parse HEAD)" != "$before" ]; then
+      touch app/streamlit_app.py
+      if ! git diff --quiet "$before" HEAD -- .streamlit; then
+        echo ">>> Colors/fonts changed: close this window and double-click the launcher again to see them."
+      fi
+    fi
+  done ) &
 PULLER=$!
 trap 'kill $PULLER 2>/dev/null || true' EXIT
 
