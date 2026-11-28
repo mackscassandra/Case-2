@@ -72,6 +72,7 @@ Census Bureau, BEA, BLS, FBI, EPA (public domain); Zillow Research; © OpenStree
 
 ## Data notes
 - **ZIP rent (`rent_est`)**: Zillow publishes rent for only about half the ZIPs in Big 4 metros, so gaps are filled from Census rent scaled to Zillow's level. Why, how accurate it is, and the alternatives we rejected: [docs/rent_estimate.md](docs/rent_estimate.md).
+- **Starting salaries (`salary_base.csv`)**: what was tried, what worked (a crowd-sourced Big 4 salary survey, `ingest/19_salary_survey.py`), and the caveats: [docs/salary_sources.md](docs/salary_sources.md).
 
 ## Census API helper
 
