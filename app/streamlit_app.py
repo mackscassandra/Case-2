@@ -217,15 +217,19 @@ def metro_card(rank: int, r: dict, line: str):
         save.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=toggle_save, args=(code,),
                     type="primary" if saved else "secondary", width="stretch")
         c = st.columns(4)
-        c[0].metric("Match score", f"{m['score']:.0f}/100")
-        c[1].metric("Estimated salary", money(m["salary"]))
-        c[2].metric("After tax", money(m["net"]))
+        c[0].metric("Match score", f"{m['score']:.0f}/100",
+                    help="How well this metro fits your priorities, compared with all Big 4 metros (0\u2013100).")
+        c[1].metric("Estimated salary", money(m["salary"]),
+                    help="Your expected salary, adjusted for how much accountants earn in this metro (BLS).")
+        c[2].metric("After tax", money(m["net"]),
+                    help="After federal, state and local income tax and payroll taxes (2026 rules, single filer).")
         c[3].metric("Real take-home", money(m["real_take_home"]),
                     help="After-tax pay adjusted for local prices (BEA, US = 100).")
+        style.label("Why it ranks here")
         style.chips(list(m.get("reasons") or []))
         if m.get("low_confidence"):
             style.chips(["Some data estimated (missing values filled with the median)"], "warn")
-        tab_hoods, tab_offices = st.tabs([":material/home: Neighborhoods",
+        tab_hoods, tab_offices = st.tabs([f":material/home: Where to live ({len(zips)} ZIPs)",
                                           f":material/business: Offices ({len(offs)})"])
 
         with tab_offices:
@@ -235,31 +239,38 @@ def metro_card(rank: int, r: dict, line: str):
 
 
 def offices_table(offs: pd.DataFrame, line: str):
-    st.caption(f"Offices offering {line}")
-    o = offs.copy()
-    o["Service line"] = o["service_line_confirmed"].map({True: "confirmed", False: "not confirmed"})
-    st.dataframe(o[["firm", "office_name", "address", "Service line"]]
-                 .rename(columns={"firm": "Firm", "office_name": "Office", "address": "Address"}),
-                 hide_index=True, width="stretch")
+    st.caption(f"Big 4 offices in this metro that hire for {line}. \u201cConfirmed\u201d means the firm posted "
+               f"{line} jobs in this metro since 2022; \u201cnot verified\u201d means we have no posting data for that site.")
+    rows = []
+    for _, o in offs.iterrows():
+        ok = bool(o["service_line_confirmed"])
+        rows.append(style.office_row(o["firm"], o["office_name"], o.get("address"),
+                                     f"{line}: confirmed" if ok else f"{line}: not verified", ok))
+    style.rows(rows)
 
 
 def hoods_table(offs: pd.DataFrame, zips: pd.DataFrame):
-    if len(offs):
-        st.caption(f"Best ZIPs near {offs.iloc[0]['firm']} {offs.iloc[0]['office_name']}")
-    if len(zips):
-        zt = pd.DataFrame({
-            "ZIP": zips["zcta"],
-            "Score": zips["score"].round(0).astype(int),
-            "Rent": zips["rent_est"].map(money) if "rent_est" in zips else "n/a",
-            "Miles to office": zips["miles_to_office"].round(1),
-            "Walkability": zips["walk_index"].round(1) if "walk_index" in zips else None,
-            "Why": zips["reasons"].map(lambda rs: "; ".join(rs[:2]) if rs else "—"),
-        })
-        st.dataframe(zt, hide_index=True, width="stretch")
-        if not any(A["weights"].get(k) for k in hood_cats):
-            st.caption("Set a neighborhood priority to rank these ZIPs; right now they're unranked.")
-    else:
-        st.caption("No ZIPs match your rent and distance limits near this office.")
+    office = f"{offs.iloc[0]['firm']} {offs.iloc[0]['office_name']}" if len(offs) else "the office"
+    if not len(zips):
+        st.caption(f"No ZIP codes near {office} fit your rent and distance limits. Loosen them in the sidebar.")
+        return
+    ranked = any(A["weights"].get(k) for k in hood_cats)
+    st.caption(f"Neighborhoods to live in, shown by ZIP code, within {A['max_miles']} miles of {office}. "
+               + ("Ranked by your neighborhood priorities; the fit score (0\u2013100) compares each ZIP with the "
+                  "other ZIPs near this office." if ranked else
+                  "Set a neighborhood priority in the sidebar to rank them; right now they're in no particular order."))
+    rows = []
+    for i, (_, z) in enumerate(zips.iterrows(), 1):
+        rent = z.get("rent_est")
+        rent_txt = "Rent n/a" if pd.isna(rent) else f"Typical rent {money(rent)}/mo"
+        if pd.notna(rent) and z.get("rent_source") not in (None, "zillow"):
+            rent_txt += " (estimated)"
+        walk = z.get("walk_index")
+        facts = [rent_txt, f"{z['miles_to_office']:.1f} mi to the office",
+                 "Walkability n/a" if pd.isna(walk) else f"Walkability {walk:.1f} of 20"]
+        rows.append(style.zip_row(i, z["zcta"], facts, list(z["reasons"] or [])[:3],
+                                  round(z["score"]) if ranked else None))
+    style.rows(rows)
 
 
 def compare_view(inputs: UserInputs):
