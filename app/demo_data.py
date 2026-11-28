@@ -56,7 +56,7 @@ def demo_tables() -> dict[str, pd.DataFrame]:
         "walk_index": [18, 15, 10, 6, 19, 16],
         "pct_transit": [0.06, 0.04, 0.02, 0.01, 0.20, 0.15],
         "per_sqmi_gym": [10, 6, 2, 1, 12, 7], "per_sqmi_park": [3, 4, 2, 1, 3, 5],
-        "n_trail": [1, 3, 2, 0, 1, 2],
+        "n_trail": [1, 3, 2, 0, 1, 2], "per_sqmi_nature": [0.5, 1.2, 0.0, 0.0, 0.8, 2.0],
         "per_sqmi_cafe": [20, 12, 3, 1, 25, 15], "per_sqmi_restaurant": [60, 30, 10, 4, 70, 40],
         "per_sqmi_bar": [30, 12, 2, 1, 25, 10],
         "pct_age_22_34": [0.45, 0.35, 0.22, 0.15, 0.40, 0.38],

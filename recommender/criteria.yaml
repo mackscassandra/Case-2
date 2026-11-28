@@ -16,7 +16,7 @@ categories:
   young_professionals: "Young-professional crowd"
   housing:             "Rent"
   walkability:         "Walkability and transit"
-  fitness_outdoors:    "Gyms, parks and trails"
+  fitness_outdoors:    "Gyms, parks and nature areas"
   food_coffee:         "Cafés and restaurants"
   nightlife:           "Nightlife"
   family:              "Family-friendliness"
@@ -38,7 +38,7 @@ criteria:
   - {name: transit_share,     column: pct_transit,        level: zip, direction: higher, category: walkability,         mvp: true,  label: "Share commuting by transit"}
   - {name: gyms,              column: per_sqmi_gym,       level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Gyms per square mile"}
   - {name: parks,             column: per_sqmi_park,      level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Parks per square mile"}
-  - {name: trails,            column: n_trail,            level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Hiking routes nearby"}
+  - {name: nature,            column: per_sqmi_nature,    level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Nature reserves per square mile"}
   - {name: cafes,             column: per_sqmi_cafe,      level: zip, direction: higher, category: food_coffee,         mvp: true,  label: "Cafés per square mile"}
   - {name: restaurants,       column: per_sqmi_restaurant, level: zip, direction: higher, category: food_coffee,        mvp: true,  label: "Restaurants per square mile"}
   - {name: bars,              column: per_sqmi_bar,       level: zip, direction: higher, category: nightlife,           mvp: true,  label: "Bars per square mile"}
