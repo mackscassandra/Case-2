@@ -19,6 +19,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.demo_data import demo_tables  # noqa: E402
+from app import style  # noqa: E402
 from app.map_labels import office_tips, zip_tips  # noqa: E402
 from recommender import UserInputs, load_tables, recommend  # noqa: E402
 from recommender.compare import compare_metros, compare_summary  # noqa: E402
@@ -26,6 +27,7 @@ from recommender.criteria import available_categories, load_criteria  # noqa: E4
 from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
 
 st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="🗺️", layout="wide")
+style.inject()
 
 FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230, 0], "KPMG": [0, 51, 141]}
 DEFAULT_WEIGHTS = {"pay": 4, "cost_of_living": 3, "taxes": 3, "safety": 3, "housing": 3, "commute": 3,
@@ -107,21 +109,24 @@ STEPS = {1: "About you", 2: "What matters to you", 3: "Must-haves"}
 
 
 def questionnaire():
-    st.title("Find your Big 4 firm, city and neighborhood")
-    st.caption("For McCombs MPA graduates. Three short steps; you can change any answer later.")
     step = ss["step"]
-    st.progress(step / 3, text=f"Step {step} of 3 · {STEPS[step]}")
-    with st.container(border=True):
+    with st.container(key="hero"):
+        style.eyebrow("McCombs MPA · Career match")
+        st.title("Find your Big 4 firm, city and neighborhood")
+        st.caption("Three short steps. You can change any answer later.")
+        style.steps(step, STEPS)
+    st.write("")
+    with st.container(key="panel"):
         if step == 1:
-            st.subheader("About you")
+            st.subheader(":material/person: About you")
             st.caption("Answer for yourself as you are today. We use these details only to compare "
                        "cities for you; nothing is saved.")
             about_you("q_")
         elif step == 2:
-            st.subheader("What matters to you")
+            st.subheader(":material/tune: What matters to you")
             what_matters("q_")
         else:
-            st.subheader("Must-haves")
+            st.subheader(":material/checklist: Must-haves")
             st.caption("Places that fail these are left out. Leave them open if you're flexible.")
             must_haves("q_")
     back, nxt = st.columns(2)
@@ -154,11 +159,11 @@ def sidebar():
     with st.sidebar:
         st.header("Your answers")
         st.caption("Change anything; results update right away.")
-        with st.expander("About you", expanded=True):
+        with st.expander("About you", expanded=True, icon=":material/person:"):
             about_you("s_")
-        with st.expander("What matters to you"):
+        with st.expander("What matters to you", icon=":material/tune:"):
             what_matters("s_")
-        with st.expander("Must-haves"):
+        with st.expander("Must-haves", icon=":material/checklist:"):
             must_haves("s_")
         if ss["saved"]:
             st.header("Saved metros")
@@ -192,20 +197,21 @@ def results_map(results, firms):
                         get_line_color=[0, 0, 0], stroked=True, line_width_min_pixels=2, get_radius=12000,
                         radius_min_pixels=8, pickable=True)]
     if len(zp):
-        layers.append(pdk.Layer("ScatterplotLayer", zp, get_position="[lon, lat]", get_fill_color=[30, 120, 255],
+        layers.append(pdk.Layer("ScatterplotLayer", zp, get_position="[lon, lat]", get_fill_color=[181, 112, 79],
                                 get_radius=1500, radius_min_pixels=5, pickable=True))
+    st.markdown("#### :material/map: Where your matches are")
     st.pydeck_chart(pdk.Deck(layers=layers, map_style="light",
                              initial_view_state=pdk.ViewState(latitude=39.0, longitude=-96.0, zoom=3.3),
                              tooltip={"text": "{tip_title}\n{tip_detail}"}))
-    st.caption("Outlined dots: offices in your top metros · faded dots: other offices · blue dots: recommended "
-               "ZIPs. Deloitte green, PwC red, EY yellow, KPMG blue.")
+    st.caption("Outlined dots: offices in your top metros · faded dots: other offices · small dots: recommended "
+               "ZIPs (terracotta). Deloitte green, PwC red, EY yellow, KPMG blue.")
 
 
 def metro_card(rank: int, r: dict, line: str):
     m, offs, zips = r["metro"], r["offices"], r["zips"]
     code = m["cbsa_code"]
-    with st.container(border=True):
-        head, save = st.columns([6, 1])
+    with st.container(key=f"card_{code}"):
+        head, save = st.columns([6, 1], vertical_alignment="center")
         head.subheader(f"#{rank}  {m['cbsa_name']}")
         saved = code in ss["saved"]
         save.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=toggle_save, args=(code,),
@@ -216,40 +222,49 @@ def metro_card(rank: int, r: dict, line: str):
         c[2].metric("After tax", money(m["net"]))
         c[3].metric("Real take-home", money(m["real_take_home"]),
                     help="After-tax pay adjusted for local prices (BEA, US = 100).")
-        for reason in m.get("reasons") or []:
-            st.markdown(f"- {reason}")
+        style.chips(list(m.get("reasons") or []))
         if m.get("low_confidence"):
-            st.caption("Some of this metro's data was missing and is estimated with the median.")
+            style.chips(["Some data estimated (missing values filled with the median)"], "warn")
+        tab_hoods, tab_offices = st.tabs([":material/home: Neighborhoods",
+                                          f":material/business: Offices ({len(offs)})"])
 
-        st.markdown(f"**Offices offering {line}**")
-        o = offs.copy()
-        o["Service line"] = o["service_line_confirmed"].map({True: "confirmed", False: "not confirmed"})
-        st.dataframe(o[["firm", "office_name", "address", "Service line"]]
-                     .rename(columns={"firm": "Firm", "office_name": "Office", "address": "Address"}),
-                     hide_index=True, width="stretch")
+        with tab_offices:
+            offices_table(offs, line)
+        with tab_hoods:
+            hoods_table(offs, zips)
 
-        if len(offs):
-            st.markdown(f"**Neighborhoods near {offs.iloc[0]['firm']} {offs.iloc[0]['office_name']}**")
-        if len(zips):
-            zt = pd.DataFrame({
-                "ZIP": zips["zcta"],
-                "Score": zips["score"].round(0).astype(int),
-                "Rent": zips["rent_est"].map(money) if "rent_est" in zips else "n/a",
-                "Miles to office": zips["miles_to_office"].round(1),
-                "Walkability": zips["walk_index"].round(1) if "walk_index" in zips else None,
-                "Why": zips["reasons"].map(lambda rs: "; ".join(rs[:2]) if rs else "—"),
-            })
-            st.dataframe(zt, hide_index=True, width="stretch")
-            if not any(A["weights"].get(k) for k in hood_cats):
-                st.caption("Set a neighborhood priority to rank these ZIPs; right now they're unranked.")
-        else:
-            st.caption("No ZIPs match your rent and distance limits near this office.")
+
+def offices_table(offs: pd.DataFrame, line: str):
+    st.caption(f"Offices offering {line}")
+    o = offs.copy()
+    o["Service line"] = o["service_line_confirmed"].map({True: "confirmed", False: "not confirmed"})
+    st.dataframe(o[["firm", "office_name", "address", "Service line"]]
+                 .rename(columns={"firm": "Firm", "office_name": "Office", "address": "Address"}),
+                 hide_index=True, width="stretch")
+
+
+def hoods_table(offs: pd.DataFrame, zips: pd.DataFrame):
+    if len(offs):
+        st.caption(f"Best ZIPs near {offs.iloc[0]['firm']} {offs.iloc[0]['office_name']}")
+    if len(zips):
+        zt = pd.DataFrame({
+            "ZIP": zips["zcta"],
+            "Score": zips["score"].round(0).astype(int),
+            "Rent": zips["rent_est"].map(money) if "rent_est" in zips else "n/a",
+            "Miles to office": zips["miles_to_office"].round(1),
+            "Walkability": zips["walk_index"].round(1) if "walk_index" in zips else None,
+            "Why": zips["reasons"].map(lambda rs: "; ".join(rs[:2]) if rs else "—"),
+        })
+        st.dataframe(zt, hide_index=True, width="stretch")
+        if not any(A["weights"].get(k) for k in hood_cats):
+            st.caption("Set a neighborhood priority to rank these ZIPs; right now they're unranked.")
+    else:
+        st.caption("No ZIPs match your rent and distance limits near this office.")
 
 
 def compare_view(inputs: UserInputs):
     rows = compare_metros(tables, inputs, ss["saved"])
-    for line in compare_summary(rows, inputs):
-        st.markdown(f"- {line}")
+    style.callout(compare_summary(rows, inputs))
     show = pd.DataFrame({
         "Match score": rows["score"].round(0).astype(int),
         "Estimated salary": rows["salary"].map(money),
@@ -273,7 +288,13 @@ def compare_view(inputs: UserInputs):
 def results_page():
     sidebar()
     inputs = to_inputs(A)
-    st.title("Your matches")
+    with st.container(key="hero"):
+        style.eyebrow("Your results")
+        st.title("Your matches")
+        firms = ", ".join(A["firms"]) if len(A["firms"]) < 4 else "All Big 4"
+        style.chips([A["service_line"], firms, f"${A['salary']:,.0f} expected salary",
+                     f"Within {A['max_miles']} mi of the office"], "plain")
+    st.write("")
     if using_demo:
         st.warning("Showing demo data: the data pipeline hasn't been built on this computer.")
     if not A["firms"]:
@@ -290,21 +311,23 @@ def results_page():
         tab_matches, tab_compare = st.tabs(["Matches", f"Compare saved ({n_saved})"])
     else:
         tab_matches, tab_compare = st.container(), None
-        st.caption("Save 2 or more metros (☆ Save on a card) to compare them side by side.")
+        st.caption(":material/bookmark: Save 2 or more metros (☆ Save on a card) to compare them side by side.")
 
     with tab_matches:
         if not results:
             st.warning("No metros meet your must-haves. Loosen one in the sidebar.")
         else:
-            results_map(results, A["firms"])
+            with st.container(key="mapbox"):
+                results_map(results, A["firms"])
+            st.write("")
             for rank, r in enumerate(results, 1):
                 metro_card(rank, r, A["service_line"])
+                st.write("")
     if tab_compare is not None:
         with tab_compare:
             compare_view(inputs)
 
-    st.divider()
-    st.caption("Political data is never used in scoring. Data: Census ACS, BEA, BLS, FBI, EPA, Zillow, "
+    style.footer("Political data is never used in scoring. Data: Census ACS, BEA, BLS, FBI, EPA, Zillow, "
                "OpenStreetMap contributors, NOAA, Dewey/WageScape, PolicyEngine. Your answers are not saved.")
 
 

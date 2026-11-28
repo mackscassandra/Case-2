@@ -1,0 +1,29 @@
+# App theme: warm neutral background, muted sage for actions, terracotta as a quiet accent.
+[theme]
+base = "light"
+primaryColor = "#4F6F62"              # sage: buttons, sliders, selected states
+backgroundColor = "#F5F2EC"           # warm off-white page
+secondaryBackgroundColor = "#ECE6DB"  # sand: inputs, sidebar
+textColor = "#2F2D2A"
+linkColor = "#4F6F62"
+borderColor = "#DDD4C6"
+showWidgetBorder = true
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap, sans-serif"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+baseFontSize = 15
+baseRadius = "10px"
+buttonRadius = "8px"
+metricValueFontSize = "1.5rem"
+metricValueFontWeight = 600
+dataframeHeaderBackgroundColor = "#EFE9DF"
+redColor = "#B5543F"
+orangeColor = "#B5704F"
+yellowColor = "#B8924A"
+greenColor = "#5E8A6E"
+blueColor = "#4F6F8A"
+
+[theme.sidebar]
+backgroundColor = "#EDE7DC"
+secondaryBackgroundColor = "#F7F3EC"
+borderColor = "#DDD4C6"

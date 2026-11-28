@@ -18,9 +18,10 @@ def test_full_flow():
         assert not at.exception
     cards = [s.value for s in at.subheader if s.value.startswith("#")]
     assert 1 <= len(cards) <= 5
-    assert not at.tabs                                   # no compare tab before 2 saves
+    assert not [t for t in at.tabs if t.label.startswith("Compare")]   # no compare tab before 2 saves
     for _ in range(2):
         [b for b in at.button if b.label == "☆ Save"][0].click().run()
-    assert [t.label for t in at.tabs] == ["Matches", "Compare saved (2)"]
+    labels = [t.label for t in at.tabs]
+    assert labels[0] == "Matches" and "Compare saved (2)" in labels
     [b for b in at.sidebar.button if b.label == "Start over"][0].click().run()
     assert at.title[0].value.startswith("Find your Big 4")
