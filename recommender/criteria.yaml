@@ -16,7 +16,7 @@ categories:
   young_professionals: "Young-professional crowd"
   housing:             "Rent"
   walkability:         "Walkability and transit"
-  fitness_outdoors:    "Gyms, parks and trails"
+  fitness_outdoors:    "Gyms, parks, trails and public land"
   food_coffee:         "Cafés and restaurants"
   nightlife:           "Nightlife"
   family:              "Family-friendliness"
@@ -31,6 +31,7 @@ criteria:
   - {name: violent_crime,     column: violent_per_100k,   level: metro, direction: lower,  category: safety,              mvp: true,  label: "Violent crime rate"}
   - {name: property_crime,    column: property_per_100k,  level: metro, direction: lower,  category: safety,              mvp: true,  label: "Property crime rate"}
   - {name: metro_young,       column: pct_age_22_34,      level: metro, direction: higher, category: young_professionals, mvp: true,  label: "Share of people aged 22-34"}
+  - {name: public_land,       column: public_open_pct_30mi, level: metro, direction: higher, category: fitness_outdoors, mvp: true,  label: "Public open land within 30 miles"}
 
   # ---------------- ZIP level ----------------
   - {name: rent,              column: rent_est,           level: zip, direction: lower,  category: housing,             mvp: true,  label: "Typical rent (Zillow, or estimated from Census)"}
