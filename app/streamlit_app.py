@@ -248,6 +248,10 @@ def factor_table(inputs: UserInputs) -> pd.DataFrame:
             pct = rows[col].rank(pct=True, ascending=higher)          # best metro -> 1.0
             n = rows[col].notna().sum()
             rows[f"pct_{cat}"] = ((pct * n - 1) / max(n - 1, 1) * 100).where(rows[col].notna())
+    if "transit_pct" in rows:
+        n = rows["transit_pct"].notna().sum()
+        rows["pct_transit"] = ((rows["transit_pct"].rank(pct=True) * n - 1) / max(n - 1, 1) * 100
+                               ).where(rows["transit_pct"].notna())
     return rows
 
 
@@ -257,14 +261,23 @@ def factor_rows(code: str):
         st.caption("No factor data for this metro.")
         return
     r = rows.loc[code]
-    weighted = sorted([k for k, w in A["weights"].items() if w and k in METRIC], key=lambda k: -A["weights"][k])
+    weighted = sorted([k for k, w in A["weights"].items() if w and (k in METRIC or k == "commute")],
+                      key=lambda k: -A["weights"][k])
     items = []
     for cat in weighted:
+        w = int(A["weights"][cat])
+        if cat == "commute":   # a distance: only meaningful per neighborhood
+            items.append(style.factor_row(labels[cat], w, "Measured as distance from each neighborhood "
+                                          "to the office (see Neighborhoods below)", None, verdict="—"))
+            continue
         col, _higher, fmt, unit = METRIC[cat]
         v, pct = r.get(col), r.get(f"pct_{cat}")
         value = "No data" if pd.isna(v) else f"{fmt(v)} {unit}"
-        items.append(style.factor_row(labels[cat], int(A["weights"][cat]), value,
-                                      None if pd.isna(pct) else round(pct)))
+        if cat == "walkability" and pd.notna(r.get("transit_pct")):
+            value += f" · {r['transit_pct']:.1f}% of workers commute by public transit"
+            both = [x for x in (pct, r.get("pct_transit")) if pd.notna(x)]
+            pct = sum(both) / len(both) if both else pct
+        items.append(style.factor_row(labels[cat], w, value, None if pd.isna(pct) else round(pct)))
     style.factor_list(items)
     extra = []
     if pd.notna(r.get("summer_high_f")):
@@ -319,6 +332,7 @@ def compare_view(inputs: UserInputs):
         "Typical rent": rows["median_rent"].map(money) if "median_rent" in rows else "n/a",
         "Violent crime per 100k": rows["violent_per_100k"].round(0),
         "Walkability (of 20)": rows["walk_index"].round(1) if "walk_index" in rows else None,
+        "Commute by public transit": rows["transit_pct"].map(lambda v: "n/a" if pd.isna(v) else f"{v:.1f}%"),
         "Aged 22–34": rows["pct_22_34"].map(lambda v: f"{v:.0f}%"),
         "Summer high / winter low (°F)": [f"{h:.0f} / {lo:.0f}" if pd.notna(h) else "n/a"
                                           for h, lo in zip(rows["summer_high_f"], rows["winter_low_f"])],

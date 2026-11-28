@@ -14,6 +14,8 @@ from .scoring import offers_line, score_all_metros
 
 # How each category is shown when comparing metros: (column in the comparison table,
 # higher_is_better, formatter). Neighborhood categories use the metro's ZIP medians.
+# Commute to office is left out: it's a distance, which only exists per neighborhood.
+# Transit use is shown next to walkability (same scored category, "Walkability and transit").
 METRIC = {
     "pay":                 ("real_take_home",    True,  lambda v: f"${v:,.0f}",  "real take-home"),
     "cost_of_living":      ("rpp_all",           False, lambda v: f"{v:.0f}",    "price level (US = 100)"),
@@ -26,7 +28,6 @@ METRIC = {
     "food_coffee":         ("cafes_restaurants", True,  lambda v: f"{v:.1f}",    "cafés + restaurants per sq mi"),
     "nightlife":           ("bars",              True,  lambda v: f"{v:.1f}",    "bars per sq mi"),
     "family":              ("pct_kids",          True,  lambda v: f"{v:.0f}%",   "of households have kids"),
-    "commute":             ("transit_pct",       True,  lambda v: f"{v:.1f}%",   "commute by transit"),
 }
 
 

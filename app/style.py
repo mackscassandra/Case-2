@@ -191,11 +191,11 @@ def office_row(firm: str, office: str, address, status: str, confirmed: bool) ->
             f'{"✓ " if confirmed else ""}{html.escape(status)}</span></div>')
 
 
-def factor_row(name: str, weight: int, value: str, pct: int | None) -> str:
+def factor_row(name: str, weight: int, value: str, pct: int | None, verdict: str | None = None) -> str:
     """One priority: name + importance dots | this metro's value | bar vs all Big 4 metros."""
     dots = "".join(f'<i class="{"on" if i < weight else ""}"></i>' for i in range(5))
     if pct is None:
-        bar, verdict = '<div class="bar empty"></div>', "Not enough data to rank"
+        bar, verdict = ("" if verdict else '<div class="bar empty"></div>'), verdict or "Not enough data to rank"
     else:
         tone_cls = "good" if pct >= 67 else ("mid" if pct >= 34 else "low")
         verdict = ("Best of all Big 4 metros" if pct == 100 else "Lowest of all Big 4 metros" if pct == 0
