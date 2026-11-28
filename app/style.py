@@ -16,7 +16,7 @@ INK, MUTED, LINE, CARD = "#2F2D2A", "#6E675D", "#DDD4C6", "#FFFDF9"
 CSS = f"""
 <style>
 /* ---------- page ---------- */
-.block-container {{ padding-top: 2rem; max-width: 1180px; }}
+.block-container {{ padding-top: 3.5rem; max-width: 1180px; }}
 [data-testid="stCaptionContainer"], .stCaption {{ color: {MUTED}; }}
 
 /* ---------- hero band (questionnaire + results headers) ---------- */

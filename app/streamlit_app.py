@@ -171,7 +171,7 @@ def sidebar():
             for code in list(ss["saved"]):
                 c1, c2 = st.columns([5, 1])
                 c1.write(names.get(code, code).split(",")[0])
-                c2.button("✕", key=f"unsave_{code}", on_click=toggle_save, args=(code,), help="Remove")
+                c2.button("×", key=f"unsave_{code}", on_click=toggle_save, args=(code,), help="Remove")
         st.divider()
         if st.button("Start over", width="stretch"):
             for k in [k for k in ss if k.startswith(("s_", "q_"))]:
@@ -279,7 +279,9 @@ def compare_view(inputs: UserInputs):
         "Summer high / winter low (°F)": [f"{h:.0f} / {lo:.0f}" if pd.notna(h) else "n/a"
                                           for h, lo in zip(rows["summer_high_f"], rows["winter_low_f"])],
         f"Offices ({inputs.service_line})": rows["offices"],
-    }, index=rows["metro"].str.split(",").str[0]).T.astype(str)
+    })
+    show.index = rows["metro"].str.split(",").str[0].to_list()   # set after building so rows stay aligned
+    show = show.T.astype(str)
     st.dataframe(show, width="stretch")
     st.caption("Rent, walkability and amenities are medians of ZIPs near the metro's offices. "
                "Crime is blank where too few police agencies reported to the FBI.")
