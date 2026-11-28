@@ -22,7 +22,7 @@ from app.demo_data import demo_tables  # noqa: E402
 from app import style  # noqa: E402
 from app.map_labels import office_tips, zip_tips  # noqa: E402
 from recommender import UserInputs, load_tables, recommend  # noqa: E402
-from recommender.compare import compare_metros, compare_summary  # noqa: E402
+from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
 from recommender.criteria import available_categories, load_criteria  # noqa: E402
 from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
 
@@ -225,27 +225,60 @@ def metro_card(rank: int, r: dict, line: str):
                     help="After federal, state and local income tax and payroll taxes (2026 rules, single filer).")
         c[3].metric("Real take-home", money(m["real_take_home"]),
                     help="After-tax pay adjusted for local prices (BEA, US = 100).")
-        style.label("Why it ranks here")
-        style.chips(list(m.get("reasons") or []))
         if m.get("low_confidence"):
-            style.chips(["Some data estimated (missing values filled with the median)"], "warn")
-        tab_hoods, tab_offices = st.tabs([f":material/home: Where to live ({len(zips)} ZIPs)",
-                                          f":material/business: Offices ({len(offs)})"])
+            style.chips(["Some of this metro's data is missing and estimated with the median"], "warn")
 
-        with tab_offices:
-            offices_table(offs, line)
-        with tab_hoods:
+        style.label(f"Offices offering {line}")
+        offices_table(offs, line)
+
+        style.label(f"How {m['cbsa_name'].split(',')[0].split('-')[0]} compares on your priorities")
+        factor_rows(code)
+
+        with st.expander(f"Neighborhoods near the office ({len(zips)} ZIP codes)", icon=":material/home:"):
             hoods_table(offs, zips)
 
 
+@st.cache_data(show_spinner=False)
+def factor_table(inputs: UserInputs) -> pd.DataFrame:
+    """Every office metro's value on each factor, plus its percentile among all office metros."""
+    codes = sorted(tables["offices"]["cbsa_code"].dropna().unique())
+    rows = compare_metros(tables, inputs, codes)
+    for cat, (col, higher, _fmt, _unit) in METRIC.items():
+        if col in rows:
+            pct = rows[col].rank(pct=True, ascending=higher)          # best metro -> 1.0
+            n = rows[col].notna().sum()
+            rows[f"pct_{cat}"] = ((pct * n - 1) / max(n - 1, 1) * 100).where(rows[col].notna())
+    return rows
+
+
+def factor_rows(code: str):
+    rows = factor_table(to_inputs(A))
+    if code not in rows.index:
+        st.caption("No factor data for this metro.")
+        return
+    r = rows.loc[code]
+    weighted = sorted([k for k, w in A["weights"].items() if w and k in METRIC], key=lambda k: -A["weights"][k])
+    items = []
+    for cat in weighted:
+        col, _higher, fmt, unit = METRIC[cat]
+        v, pct = r.get(col), r.get(f"pct_{cat}")
+        value = "No data" if pd.isna(v) else f"{fmt(v)} {unit}"
+        items.append(style.factor_row(labels[cat], int(A["weights"][cat]), value,
+                                      None if pd.isna(pct) else round(pct)))
+    style.factor_list(items)
+    extra = []
+    if pd.notna(r.get("summer_high_f")):
+        extra.append(f"Summer high {r['summer_high_f']:.0f}°F · winter low {r['winter_low_f']:.0f}°F")
+    st.caption(" · ".join(extra + ["Bars compare this metro with all Big 4 office metros. Rent, walkability and "
+                                   "amenities are medians of ZIPs near the offices. Priorities set to 0 are hidden."]))
+
+
 def offices_table(offs: pd.DataFrame, line: str):
-    st.caption(f"Big 4 offices in this metro that hire for {line}. \u201cConfirmed\u201d means the firm posted "
-               f"{line} jobs in this metro since 2022; \u201cnot verified\u201d means we have no posting data for that site.")
     rows = []
     for _, o in offs.iterrows():
         ok = bool(o["service_line_confirmed"])
         rows.append(style.office_row(o["firm"], o["office_name"], o.get("address"),
-                                     f"{line}: confirmed" if ok else f"{line}: not verified", ok))
+                                     f"{line} confirmed" if ok else f"{line} not verified", ok))
     style.rows(rows)
 
 

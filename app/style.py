@@ -85,8 +85,32 @@ CSS = f"""
 .fit b {{ display: block; font-size: 1.35rem; color: {SAGE}; line-height: 1.1; }}
 .fit small {{ color: {MUTED}; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }}
 .dot {{ width: .8rem; height: .8rem; border-radius: 50%; margin: .4rem auto 0; }}
-.section-label {{ font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
-                  color: {MUTED}; margin: .7rem 0 -.2rem; }}
+.section-label {{ font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+                  color: {MUTED}; margin: 1.1rem 0 .1rem; }}
+
+/* ---------- offices (one line each) ---------- */
+.office {{ display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; padding: .55rem .2rem;
+           border-bottom: 1px solid #EFE8DC; font-size: .95rem; }}
+.office:last-child {{ border-bottom: 0; }}
+.office .dot {{ width: .7rem; height: .7rem; border-radius: 50%; margin: 0; flex: none; }}
+.office .addr {{ color: {MUTED}; font-size: .88rem; }}
+.office .chip {{ margin-left: auto; font-size: .8rem; }}
+
+/* ---------- priority factors ---------- */
+.factors {{ border: 1px solid #EAE2D5; border-radius: 12px; overflow: hidden; margin-top: .5rem; }}
+.factor {{ display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(170px, 1.2fr) 1.3fr; gap: 1rem;
+           align-items: center; padding: .7rem 1rem; background: #FBF8F3; border-bottom: 1px solid #EFE8DC; }}
+.factor:last-child {{ border-bottom: 0; }}
+.f-name {{ font-weight: 600; font-size: .98rem; color: {INK}; }}
+.f-dots {{ display: flex; gap: 3px; margin-top: .3rem; }}
+.f-dots i {{ width: 8px; height: 8px; border-radius: 50%; background: #E3DACB; }}
+.f-dots i.on {{ background: {SAGE}; }}
+.f-value {{ font-size: .98rem; color: {INK}; }}
+.bar {{ height: 8px; border-radius: 999px; background: #ECE5D9; overflow: hidden; }}
+.bar > div {{ height: 100%; border-radius: 999px; }}
+.bar .good {{ background: #6F9681; }} .bar .mid {{ background: #C2A46B; }} .bar .low {{ background: {CLAY}; }}
+.f-verdict {{ font-size: .82rem; color: {MUTED}; margin-top: .3rem; }}
+@media (max-width: 760px) {{ .factor {{ grid-template-columns: 1fr; gap: .35rem; }} }}
 
 .footer {{ color: {MUTED}; font-size: .78rem; border-top: 1px solid {LINE}; padding-top: .8rem; margin-top: 1rem; }}
 </style>
@@ -155,12 +179,36 @@ def zip_row(rank: int, zcta: str, facts: list[str], reasons: list[str], fit: int
 
 
 def office_row(firm: str, office: str, address, status: str, confirmed: bool) -> str:
+    """One office on a single line: firm color, name, address, service-line status (tooltip explains it)."""
     color = FIRM_DOT.get(firm, MUTED)
     addr = "" if address is None or str(address) in ("", "nan", "None") else str(address)
-    chip = f'<span class="chip {"" if confirmed else "warn"}">{"✓ " if confirmed else ""}{html.escape(status)}</span>'
-    return (f'<div class="row"><div class="dot" style="background:{color}"></div><div>'
-            f'<div class="row-title">{html.escape(firm)} · {html.escape(office)}</div>'
-            f'{_facts([addr]) if addr else ""}<div class="chips">{chip}</div></div><div></div></div>')
+    tip = ("The firm posted jobs in this service line in this metro since 2022 (WageScape)." if confirmed
+           else "No job-posting data for this site, so we can't confirm the service line.")
+    return (f'<div class="office"><span class="dot" style="background:{color}"></span>'
+            f'<b>{html.escape(firm)} · {html.escape(office)}</b>'
+            f'<span class="addr">{html.escape(addr)}</span>'
+            f'<span class="chip {"" if confirmed else "warn"}" title="{html.escape(tip)}">'
+            f'{"✓ " if confirmed else ""}{html.escape(status)}</span></div>')
+
+
+def factor_row(name: str, weight: int, value: str, pct: int | None) -> str:
+    """One priority: name + importance dots | this metro's value | bar vs all Big 4 metros."""
+    dots = "".join(f'<i class="{"on" if i < weight else ""}"></i>' for i in range(5))
+    if pct is None:
+        bar, verdict = '<div class="bar empty"></div>', "Not enough data to rank"
+    else:
+        tone_cls = "good" if pct >= 67 else ("mid" if pct >= 34 else "low")
+        verdict = ("Best of all Big 4 metros" if pct == 100 else "Lowest of all Big 4 metros" if pct == 0
+                   else f"Better than {pct}% of Big 4 metros")
+        bar = f'<div class="bar"><div class="{tone_cls}" style="width:{max(pct, 3)}%"></div></div>'
+    return (f'<div class="factor"><div><div class="f-name">{html.escape(name)}</div>'
+            f'<div class="f-dots" title="Your priority: {weight} of 5">{dots}</div></div>'
+            f'<div class="f-value">{html.escape(value)}</div>'
+            f'<div>{bar}<div class="f-verdict">{html.escape(verdict)}</div></div></div>')
+
+
+def factor_list(items: list[str]) -> None:
+    st.markdown('<div class="factors">' + "".join(items) + "</div>", unsafe_allow_html=True)
 
 
 def footer(text: str) -> None:
