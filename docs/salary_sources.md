@@ -22,8 +22,9 @@ widen to 2024 or later (the window used is saved in `salary_survey_entry.parquet
 
 ## Caveats (say these in the write-up)
 - **Self-reported and unverified.** Anyone can type anything; people who answer are not a random sample.
-- **Who runs the survey, and whether we may cite it, is not recorded here yet.** Add the name, owner and
-  link from the sheet's own description before it goes in a deliverable.
+- **The team confirmed the survey is fine to use** (Nov 2026), but who runs it is not recorded here. Add
+  the owner's name from the sheet's own description before it goes in a deliverable; the sheet link is
+  in the `source_url` column of `salary_base.csv`.
 - **Skews to large metros** (about 57% of the 2024+ Audit and Tax answers are from the two highest
   cost-of-living tiers), so the national base may run a little high before the app's metro scaling. The
   median was about $69,000 in the lowest tier and about $84,000 in the highest.
