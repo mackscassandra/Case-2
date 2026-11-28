@@ -31,7 +31,7 @@ def test_entry_level_filter():
     ])
     e = sv.entry_level(df)
     assert sorted(e["salary"]) == [75000, 80000]
-    assert set(e["line"]) == {"Audit & Tax"}
+    assert set(e["line"]) == {"Audit", "Tax"}          # kept separate
 
 
 def test_advisory_streams_are_grouped():
@@ -55,7 +55,15 @@ def test_draft_salary_base_columns_match_the_app():
     rows = [_r(salary=f"${70000 + i * 100}") for i in range(sv.MIN_N)]
     s = sv.summarize(sv.entry_level(pd.DataFrame(rows)))
     d = sv.draft_salary_base(s)
-    assert d.iloc[0]["service_line"] == "Audit & Tax" and d.iloc[0]["firm"] == "KPMG"
+    assert d.iloc[0]["service_line"] == "Audit" and d.iloc[0]["firm"] == "KPMG"
     assert list(d.columns) == ["firm", "service_line", "level", "salary_low", "salary_high",
                                "location_of_posting", "source", "source_url", "as_of"]
     assert d.iloc[0]["salary_low"] < d.iloc[0]["salary_high"]
+
+
+def test_audit_and_tax_get_their_own_rows():
+    rows = [_r(stream="Audit", salary=f"${70000 + i * 100}") for i in range(sv.MIN_N)]
+    rows += [_r(stream="Tax", salary=f"${80000 + i * 100}") for i in range(sv.MIN_N)]
+    d = sv.draft_salary_base(sv.summarize(sv.entry_level(pd.DataFrame(rows)))).set_index("service_line")
+    assert set(d.index) == {"Audit", "Tax"}
+    assert d.loc["Tax", "salary_low"] > d.loc["Audit", "salary_high"]

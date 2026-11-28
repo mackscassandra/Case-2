@@ -14,8 +14,9 @@ Writes
 Rules
   - US, USD, Deloitte / PwC / EY / KPMG, level "Staff / Accountant / Analyst / Associate",
     at most 1 year of experience, salary between $40,000 and $160,000
-  - Audit and Tax are pooled into one "Audit & Tax" line (same starting pay; the app reads one
-    "Audit & Tax" row for both). Consulting, Financial Advisory and Risk are "Advisory".
+  - Audit, Tax and Advisory are separate lines (Consulting, Financial Advisory and Risk are
+    "Advisory"). Audit and Tax differ by only $0-3k per firm in this data, so pooling them into
+    one row is also reasonable (the app accepts a single "Audit & Tax" row; see docs/salary_sources.md).
   - Most recent window first: entry year >= 2025; if a firm x line has fewer than MIN_N answers
     there, widen to >= 2024; if still fewer, it is left out. The window used is recorded.
 Self-reported and unverified; see docs/salary_sources.md for caveats.
@@ -37,7 +38,7 @@ MAX_YEARS_EXPERIENCE = 1
 SALARY_RANGE = (40_000, 160_000)
 WINDOWS = (2025, 2024)     # try the most recent first
 MIN_N = 25                 # answers needed for a firm x line to be reported
-LINES = {"Audit": "Audit & Tax", "Tax": "Audit & Tax",
+LINES = {"Audit": "Audit", "Tax": "Tax",
          "Consulting": "Advisory", "Financial Advisory": "Advisory", "Risk": "Advisory"}
 
 
