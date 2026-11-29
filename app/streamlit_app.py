@@ -24,8 +24,8 @@ try:
     from app.demo_data import demo_tables  # noqa: E402
     from app import style  # noqa: E402
     from app.map_labels import office_tips, zip_tips  # noqa: E402
-    from recommender import UserInputs, load_tables, recommend  # noqa: E402
-    from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
+    from recommender import UserInputs, load_tables, recommend, recommend_codes  # noqa: E402
+    from recommender.compare import METRIC, compare_metros, compare_summary, compare_writeup  # noqa: E402
     from recommender.criteria import available_categories, load_criteria  # noqa: E402
     from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
     st.session_state["_import_retries"] = 0
@@ -91,6 +91,7 @@ ss.setdefault("answers", default_answers())
 ss.setdefault("saved", [])
 ss.setdefault("open", set())
 ss.setdefault("map_view", "This city")
+ss.setdefault("view", "Your matches")
 A = ss["answers"]
 
 
@@ -176,8 +177,31 @@ def questionnaire():
 
 
 # ------------------------------------------------------------------ results
+def toggle(label: str, options: list[str], state_key: str, **kw):
+    """Segmented control whose choice lives in ss[state_key], not in the widget.
+
+    On Streamlit 1.50 a segmented control can come back as None after some reruns (seen after saving a
+    city), which flipped the map to "All matches". The widget gets its own key, is re-seeded from
+    ss[state_key] every run, and only a real (non-empty) click changes ss[state_key]."""
+    wkey = f"_w_{state_key}"
+    ss[wkey] = ss[state_key]
+
+    def _copy():
+        if ss.get(wkey) is not None:
+            ss[state_key] = ss[wkey]
+    st.segmented_control(label, options, key=wkey, on_change=_copy, label_visibility="collapsed", **kw)
+
+
 def toggle_save(code: str):
     ss["saved"] = [c for c in ss["saved"] if c != code] if code in ss["saved"] else ss["saved"] + [code]
+
+
+def open_saved(code: str | None = None):
+    """Switch to the Saved results view (optionally focusing one saved city on the map)."""
+    ss["view"] = "Saved results"
+    if code:
+        ss["selected"] = code
+        ss["map_view"] = "This city"
 
 
 @st.cache_data
@@ -197,17 +221,22 @@ def sidebar():
         with st.expander("Must-haves", icon=":material/checklist:"):
             must_haves("s_")
         if ss["saved"]:
-            st.header("Saved metros")
+            st.header(f"Saved results ({len(ss['saved'])})")
             names = metro_names()
             for code in list(ss["saved"]):
-                c1, c2 = st.columns([5, 1])
-                c1.write(names.get(code, code).split(",")[0])
+                c1, c2 = st.columns([5, 1], vertical_alignment="center")
+                c1.button(names.get(code, code).split(",")[0].split("-")[0], key=f"opensaved_{code}", type="tertiary",
+                          on_click=open_saved, args=(code,), help="Open in Saved results")
                 c2.button("×", key=f"unsave_{code}", on_click=toggle_save, args=(code,), help="Remove")
+            st.button("Compare saved" if len(ss["saved"]) >= 2 else "Open saved",
+                      key="open_saved_all", icon=":material/bookmarks:", width="stretch",
+                      on_click=open_saved, type="primary")
         st.divider()
         if st.button("Start over", width="stretch"):
             for k in [k for k in ss if k.startswith(("s_", "q_"))]:
                 del ss[k]
             ss["answers"], ss["saved"], ss["step"], ss["open"] = default_answers(), [], 1, set()
+            ss["view"] = "Your matches"
             ss.pop("selected", None)
             st.rerun()
 
@@ -280,8 +309,7 @@ def map_panel(results: list[dict]):
     with st.container(key="mapcol"):
         names = {r["metro"]["cbsa_code"]: (i, r["metro"]) for i, r in enumerate(results, 1)}
         sel = ss.get("selected")
-        st.segmented_control("Map view", ["This city", "All matches"], key="map_view",
-                                 label_visibility="collapsed", width="stretch")
+        toggle("Map view", ["This city", "All matches"], "map_view", width="stretch")
         results_map(results)
         if sel in names:
             rank, m = names[sel]
@@ -452,9 +480,7 @@ def hoods_table(offs: pd.DataFrame, zips: pd.DataFrame):
         st.caption("* Rent estimated from Census data where Zillow has no reading.")
 
 
-def compare_view(inputs: UserInputs):
-    rows = compare_metros(tables, inputs, ss["saved"])
-    style.callout(compare_summary(rows, inputs))
+def compare_table(rows: pd.DataFrame, inputs: UserInputs):
     show = pd.DataFrame({
         "Match score": rows["score"].round(0).astype(int),
         "Estimated salary": rows["salary"].map(money),
@@ -482,20 +508,32 @@ def results_page():
     sidebar()
     inputs = to_inputs(A)
     firms = ", ".join(A["firms"]) if len(A["firms"]) < 4 else "All Big 4"
-    style.topbar("Your matches", [A["service_line"], firms, f"${A['salary']:,.0f} expected salary",
-                                  f"Within {A['max_miles']} mi of the office"])
+    n_saved = len(ss["saved"])
+    if ss.get("view") is None:                 # clicking the active option deselects it; keep a view
+        ss["view"] = "Your matches"
+    if ss["view"] == "Saved results" and not n_saved:
+        ss["view"] = "Your matches"
+    style.topbar(ss["view"], [A["service_line"], firms, f"${A['salary']:,.0f} expected salary",
+                              f"Within {A['max_miles']} mi of the office"])
     if using_demo:
         st.warning("Showing demo data: the data pipeline hasn't been built on this computer.")
     if not A["firms"]:
         st.info("Pick at least one firm in the sidebar.")
         return
     try:
-        results = recommend(tables, inputs)
+        matches = recommend(tables, inputs)
+        saved = recommend_codes(tables, inputs, ss["saved"]) if n_saved else []
     except ValueError as e:
         st.error(str(e))
         return
+
+    with st.container(key="viewnav"):
+        toggle("View", ["Your matches", "Saved results"], "view",
+               format_func=lambda v: f"{v} ({len(matches) if v == 'Your matches' else n_saved})")
+    results = saved if ss["view"] == "Saved results" else matches
     if not results:
-        st.warning("No metros meet your must-haves. Loosen one in the sidebar.")
+        st.warning("No metros meet your must-haves. Loosen one in the sidebar." if ss["view"] == "Your matches"
+                   else "No saved cities yet. Tap ☆ Save on any match.")
         return
     codes = [r["metro"]["cbsa_code"] for r in results]
     if ss.get("selected") not in codes:
@@ -505,21 +543,31 @@ def results_page():
     with right:
         map_panel(results)
     with left:
-        n_saved = len(ss["saved"])
-        if n_saved >= 2:
-            tab_matches, tab_compare = st.tabs([f"Matches ({len(results)})", f"Compare saved ({n_saved})"])
+        if ss["view"] == "Saved results":
+            saved_view(inputs, results)
         else:
-            tab_matches, tab_compare = st.container(), None
-            st.caption(":material/bookmark: Save 2 or more cities to compare them side by side.")
-        with tab_matches:
+            if n_saved == 0:
+                st.caption(":material/bookmark: Save cities (☆ Save) to open them in Saved results and compare them.")
             for rank, r in enumerate(results, 1):
                 metro_card(rank, r, A["service_line"])
-        if tab_compare is not None:
-            with tab_compare:
-                compare_view(inputs)
 
     style.footer("Political data is never used in scoring. Data: Census ACS, BEA, BLS, FBI, EPA, Zillow, "
                  "OpenStreetMap contributors, NOAA, Dewey/WageScape, PolicyEngine. Your answers are not saved.")
+
+
+def saved_view(inputs: UserInputs, results: list[dict]):
+    """Saved cities: a written comparison (2+), the side-by-side numbers, then each saved city's card."""
+    if len(results) >= 2:
+        rows = compare_metros(tables, inputs, ss["saved"])
+        with st.container(key="compare_card"):
+            style.writeup(compare_writeup(rows, inputs), compare_summary(rows, inputs)[1:])
+            with st.expander("Side-by-side numbers", icon=":material/table_chart:"):
+                compare_table(rows, inputs)
+    else:
+        st.caption(":material/compare_arrows: Save one more city to see a written comparison.")
+    ranked = sorted(results, key=lambda r: -r["metro"]["score"])
+    for rank, r in enumerate(ranked, 1):
+        metro_card(rank, r, A["service_line"])
 
 
 if ss["step"] == "results":

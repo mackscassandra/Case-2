@@ -5,7 +5,7 @@
 """
 from .data import load_tables
 from .schemas import UserInputs
-from .scoring import rank_offices, recommend, score_metros, score_zips
+from .scoring import rank_offices, recommend, recommend_codes, score_metros, score_zips
 from .taxes import take_home
 
-__all__ = ["UserInputs", "load_tables", "recommend", "score_metros", "score_zips", "rank_offices", "take_home"]
+__all__ = ["UserInputs", "load_tables", "recommend", "recommend_codes", "score_metros", "score_zips", "rank_offices", "take_home"]

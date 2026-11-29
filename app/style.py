@@ -89,7 +89,7 @@ h3 {{ font-size: 1.15rem !important; }}
 .map-cap {{ display: flex; align-items: center; gap: .5rem; margin-top: .45rem; flex-wrap: wrap; }}
 .map-cap b {{ font-size: .95rem; color: {INK}; }}
 .spill {{ border-radius: 999px; padding: .12rem .6rem; font-size: .78rem; font-weight: 700; }}
-.spill.good {{ background: {GOOD}; color: #fff; }} .spill.mid {{ background: {MID}; color: #2B2105; }} .spill.bad {{ background: {BAD}; color: #fff; }}
+.spill.good {{ background: {GOOD}; color: #fff; }} .spill.plain {{ background: #E4DED2; color: {INK}; }} .spill.mid {{ background: {MID}; color: #2B2105; }} .spill.bad {{ background: {BAD}; color: #fff; }}
 .map-cap small {{ width: 100%; color: {MUTED}; font-size: .76rem; }}
 
 /* ---------- compact card summary ---------- */
@@ -172,6 +172,10 @@ h3 {{ font-size: 1.15rem !important; }}
 [data-testid="stSidebar"] [data-testid="stSliderTickBarMin"], [data-testid="stSidebar"] [data-testid="stSliderTickBarMax"],
 [data-testid="stSidebar"] [data-testid="stSliderThumbValue"] {{ color: {FLAME}; }}
 [data-testid="stSidebar"] .stButton button {{ background: transparent; color: #EEE9DF; border-color: #3B4B5F; }}
+[data-testid="stSidebar"] .stButton button {{ white-space: normal; text-align: left; }}
+[data-testid="stSidebar"] .stButton button[kind="tertiary"] {{ border: 0; padding-left: .2rem; justify-content: flex-start; }}
+[data-testid="stSidebar"] .stButton button[kind="tertiary"]:hover p {{ color: {FLAME}; text-decoration: underline; }}
+[data-testid="stSidebar"] .stButton button[kind="primary"] {{ background: #C8693F; border-color: #C8693F; color: #FFF8F0; }}
 [data-testid="stSidebar"] .stButton button:hover {{ border-color: {FLAME}; color: {FLAME}; background: rgba(255,177,98,.08); }}
 
 /* ---------- list rows: neighborhoods (ZIPs) ---------- */
@@ -244,6 +248,31 @@ h3 {{ font-size: 1.15rem !important; }}
 .tile.bad .ms, .tile.bad .tv, .tile.bad .tl, .tile.bad .tf {{ color: #FFF6EE; }}
 .zlegend {{ display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .76rem; color: {MUTED}; margin: .2rem 0 .5rem; }}
 .zlegend i {{ display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }}
+
+/* ---------- view switch + saved-results comparison ---------- */
+.st-key-viewnav {{ margin: -.2rem 0 .6rem; max-width: 520px; }}
+.st-key-viewnav button p {{ font-weight: 600; }}
+.st-key-compare_card {{ background: {CARD}; border: 1px solid {LINE}; border-top: 4px solid {FLAME}; border-radius: 14px;
+  padding: 1rem 1.15rem .8rem; margin-bottom: .8rem; box-shadow: 0 4px 14px rgba(27,38,50,.06); }}
+.wu-head {{ display: flex; gap: .6rem; align-items: flex-start; }}
+.wu-head .ms {{ color: {RUST}; font-size: 1.5rem; }}
+.wu-title {{ font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.08rem; color: {INK}; }}
+.wu-sub {{ font-size: .78rem; color: {MUTED}; margin-top: .1rem; }}
+.wu-cities {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .55rem; margin: .8rem 0 .6rem; }}
+.wu-city {{ background: #F7F3EB; border: 1px solid #E2DACB; border-radius: 12px; padding: .65rem .75rem; }}
+.wu-city .top {{ display: flex; align-items: center; justify-content: space-between; gap: .4rem; }}
+.wu-city .nm {{ font-weight: 700; color: {INK}; }}
+.wu-city .lbl {{ font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; margin-top: .45rem; }}
+.wu-city .chips {{ margin: .2rem 0 0; }}
+.wu-city .chip {{ font-size: .74rem; padding: .14rem .5rem; }}
+.chip.g {{ background: {GOOD_SOFT}; color: {GOOD_TXT}; font-weight: 600; }}
+.chip.r {{ background: {BAD}; color: #FFF6EE; font-weight: 600; }}
+.chip.none {{ background: transparent; color: {MUTED}; padding-left: 0; }}
+.wu-verdict {{ background: {NAVY}; color: #F3EEE6; border-radius: 12px; padding: .7rem .9rem; margin-bottom: .55rem; }}
+.wu-verdict .lbl {{ font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: {FLAME}; font-weight: 700; }}
+.wu-verdict p {{ margin: .3rem 0 0; font-size: .92rem; color: #F3EEE6; }}
+.wu-verdict p b {{ color: {FLAME}; }}
+.wu-points p {{ margin: .25rem 0; font-size: .86rem; color: {INK}; }}
 
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
@@ -408,6 +437,37 @@ def zip_legend() -> None:
     _md(f'<div class="zlegend"><span><i style="background:{GOOD_SOFT};border:1px solid #B5D2B2"></i>Strong vs. other ZIPs near this office</span>'
         f'<span><i style="background:{MID_SOFT};border:1px solid #E5CF92"></i>Average</span>'
         f'<span><i style="background:{BAD}"></i>Weak: worth a closer look</span></div>')
+
+
+def writeup(w: dict, priority_lines: list[str]) -> None:
+    """Saved-results comparison: headline, one profile per city, the 'choose X if' verdict, per-priority lines."""
+    if not w:
+        return
+    def chips_html(items, cls):
+        return "".join(f'<span class="chip {cls}">{html.escape(i)}</span>' for i in items) or \
+            '<span class="chip none">none stand out</span>'
+    cities = "".join(
+        f'<div class="wu-city"><div class="top"><span class="nm">{html.escape(c["name"])}</span>'
+        f'<span class="spill {"good" if i == 0 else "plain"}">{c["score"]:.0f} match</span></div>'
+        f'<div class="lbl">Strong on</div><div class="chips">{chips_html(c["strengths"], "g")}</div>'
+        f'<div class="lbl">Weak on</div><div class="chips">{chips_html(c["weaknesses"], "r")}</div></div>'
+        for i, c in enumerate(w["cities"]))
+    verdict = "".join(f"<p>{_verdict_html(v)}</p>" for v in w["verdict"])
+    points = "".join(f"<p>{_bold(html.escape(line))}</p>" for line in priority_lines)
+    _md(f'<div class="wu-head"><span class="ms">compare_arrows</span><div><div class="wu-title">{html.escape(w["headline"])}</div>'
+        f'<div class="wu-sub">Written from your priorities and the data for each city. Strong / weak = top or bottom '
+        f'third of all Big 4 office metros.</div></div></div>'
+        f'<div class="wu-cities">{cities}</div>'
+        f'<div class="wu-verdict"><div class="lbl">How to decide</div>{verdict}</div>'
+        f'<div class="wu-points">{points}</div>')
+
+
+def _verdict_html(v: str) -> str:
+    """Bold the city name in 'Choose <city> if ...'."""
+    if v.startswith("Choose ") and " if " in v:
+        city, rest = v[len("Choose "):].split(" if ", 1)
+        return f"Choose <b>{html.escape(city)}</b> if {html.escape(rest)}"
+    return html.escape(v)
 
 
 def footer(text: str) -> None:

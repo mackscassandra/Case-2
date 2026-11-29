@@ -118,3 +118,52 @@ def compare_summary(rows: pd.DataFrame, inputs: UserInputs, max_points: int = 4)
     if est:
         lines.append(f"Some figures for {', '.join(est)} are estimated (missing data filled with the median).")
     return lines
+
+
+def compare_writeup(rows: pd.DataFrame, inputs: UserInputs) -> dict:
+    """A written comparison of saved metros, built only from the data and the user's priorities.
+
+    Returns {"headline", "cities": [{code, name, score, strengths, weaknesses, wins}], "verdict": [...],
+    "close": bool}. Strengths/weaknesses use each category's 0-100 standing among ALL office metros
+    (cat_<category>, the same numbers the match score is built from); "wins" are the weighted priorities
+    where this metro beats the other saved ones. No external services are called.
+    """
+    if len(rows) < 2:
+        return {}
+    labels, _ = load_criteria()
+    short = rows["metro"].str.split(",").str[0].str.split("-").str[0]
+    w = {k: v for k, v in inputs.weights.items() if v}
+    cats = [k for k in sorted(w, key=lambda k: -w[k]) if f"cat_{k}" in rows]
+    ranked = rows.sort_values("score", ascending=False)
+    best, second = ranked.index[0], ranked.index[1]
+    gap = rows.at[best, "score"] - rows.at[second, "score"]
+    close = gap < 3
+    headline = (f"{short[best]} and {short[second]} are nearly tied for your priorities "
+                f"({rows.at[best, 'score']:.0f} vs {rows.at[second, 'score']:.0f})." if close else
+                f"{short[best]} is the best fit for your priorities "
+                f"({rows.at[best, 'score']:.0f} vs {rows.at[second, 'score']:.0f} for {short[second]}).")
+    cities = []
+    for code in ranked.index:
+        cat_scores = {k: rows.at[code, f"cat_{k}"] for k in cats if pd.notna(rows.at[code, f"cat_{k}"])}
+        strengths = [labels[k] for k, v in sorted(cat_scores.items(), key=lambda kv: -kv[1]) if v >= 67][:3]
+        weaknesses = [labels[k] for k, v in sorted(cat_scores.items(), key=lambda kv: kv[1]) if v < 34][:3]
+        wins = [labels[k] for k in cats
+                if pd.notna(rows.at[code, f"cat_{k}"]) and rows[f"cat_{k}"].max() > rows[f"cat_{k}"].min()
+                and rows.at[code, f"cat_{k}"] == rows[f"cat_{k}"].max()]
+        cities.append({"code": code, "name": short[code], "score": float(rows.at[code, "score"]),
+                       "strengths": strengths, "weaknesses": weaknesses, "wins": wins})
+    verdict = []
+    for c in cities:
+        if c["wins"]:
+            verdict.append(f"Choose {c['name']} if you care most about {_join(c['wins'][:3]).lower()}.")
+    if not verdict:
+        verdict.append(f"{short[best]} leads on balance; no single priority separates them strongly.")
+    return {"headline": headline, "cities": cities, "verdict": verdict, "close": close}
+
+
+def _join(items: list[str]) -> str:
+    """'a', 'a and b', 'a, b and c'; uses 'plus' when a label already contains 'and'."""
+    if len(items) == 1:
+        return items[0]
+    last = " plus " if any(" and " in i for i in items) else " and "
+    return ", ".join(items[:-1]) + last + items[-1]
