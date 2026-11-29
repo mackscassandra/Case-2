@@ -255,9 +255,7 @@ def map_panel(results: list[dict]):
     with st.container(key="mapcol"):
         names = {r["metro"]["cbsa_code"]: (i, r["metro"]) for i, r in enumerate(results, 1)}
         sel = ss.get("selected")
-        top, toggle = st.columns([1, 2.4], vertical_alignment="center")
-        top.markdown("**:material/map: Map**")
-        toggle.segmented_control("Map view", ["This city", "All matches"], key="map_view",
+        st.segmented_control("Map view", ["This city", "All matches"], key="map_view",
                                  label_visibility="collapsed", width="stretch")
         results_map(results)
         if sel in names:
@@ -286,14 +284,14 @@ def metro_card(rank: int, r: dict, line: str):
                             ("Salary", money(m["salary"]),
                              "Your expected salary, adjusted for how much accountants earn in this metro (BLS)")],
                            bars, saved)
-        b1, b2, b3, _ = st.columns([1.25, 1.05, 1, 1.2])
-        b1.button("Hide details" if is_open else "Show details", key=f"open_{code}", width="stretch",
-                  icon=":material/expand_less:" if is_open else ":material/expand_more:",
-                  on_click=select, args=(code, not is_open), type="primary" if is_open else "secondary")
-        b2.button("On map", key=f"map_{code}", width="stretch", icon=":material/location_on:",
-                  on_click=select, args=(code,), disabled=is_sel and ss.get("map_view") == "This city")
-        b3.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=toggle_save, args=(code,),
-                  width="stretch")
+        with st.container(horizontal=True, gap="small"):
+            st.button("Hide details" if is_open else "Show details", key=f"open_{code}", width="content",
+                      icon=":material/expand_less:" if is_open else ":material/expand_more:",
+                      on_click=select, args=(code, not is_open), type="primary" if is_open else "secondary")
+            st.button("On map", key=f"map_{code}", width="content", icon=":material/location_on:",
+                      on_click=select, args=(code,), disabled=is_sel and ss.get("map_view") == "This city")
+            st.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=toggle_save, args=(code,),
+                      width="content")
         if is_open:
             card_details(m, offs, zips, line, code)
 

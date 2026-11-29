@@ -86,8 +86,8 @@ h3 {{ font-size: 1.15rem !important; }}
 .cs-stats {{ display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; margin-top: .55rem; }}
 .cs-stats small {{ display: block; color: {MUTED}; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; }}
 .cs-stats b {{ font-size: 1rem; color: {INK}; font-weight: 600; }}
-.cs-bars {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem .9rem; margin-top: .6rem; }}
-.mb small {{ display: flex; justify-content: space-between; color: {MUTED}; font-size: .74rem; }}
+.cs-bars {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .35rem .9rem; margin-top: .6rem; }}
+.mb small {{ display: flex; justify-content: space-between; gap: .4rem; white-space: nowrap; color: {MUTED}; font-size: .74rem; }}
 .mb small b {{ color: {INK}; font-weight: 600; }}
 .mb .bar {{ height: 5px; margin-top: .2rem; }}
 .ring {{ --p: 50; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
@@ -104,7 +104,7 @@ h3 {{ font-size: 1.15rem !important; }}
 [data-testid="stMetricValue"] {{ font-size: 1.2rem !important; }}
 
 /* buttons */
-.stButton button {{ border-radius: 8px; font-size: .84rem; min-height: 2.1rem; padding: .2rem .7rem; }}
+.stButton button {{ white-space: nowrap; border-radius: 8px; font-size: .84rem; min-height: 2.1rem; padding: .2rem .7rem; }}
 .stButton button[kind="secondary"] {{ background: #F6F1E8; border-color: {LINE}; }}
 .stButton button[kind="secondary"]:hover {{ border-color: {SAGE}; color: {SAGE}; background: {SAGE_SOFT}; }}
 
