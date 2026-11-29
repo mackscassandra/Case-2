@@ -131,7 +131,26 @@ h3 {{ font-size: 1.15rem !important; }}
 [data-testid="stSidebar"] {{ background: linear-gradient(180deg, {NAVY_DK} 0%, #223041 70%, #2C3B4D 100%); }}
 [data-testid="stSidebar"] h2 {{ font-size: 1rem; margin-top: .3rem; color: {FLAME}; }}
 [data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: rgba(255,255,255,.04); border-radius: 10px; }}
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{ color: #AEB8C4; }}
+/* force light text in the dark sidebar, independent of the theme file */
+[data-testid="stSidebar"], [data-testid="stSidebar"] p, [data-testid="stSidebar"] label,
+[data-testid="stSidebar"] span, [data-testid="stSidebar"] summary,
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] * {{ color: #F6F2EA; }}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{ color: #C3CCD7; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {{ border-color: #3B4B5F; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary {{ background: rgba(255,255,255,.06); border-radius: 10px; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover * {{ color: {FLAME}; }}
+/* inputs inside the sidebar: dark fields, light text */
+[data-testid="stSidebar"] [data-baseweb="select"] > div, [data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="input"] input, [data-testid="stSidebar"] [data-testid="stNumberInputContainer"],
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] input {{ background: #2C3B4D !important; color: #F6F2EA !important;
+  border-color: #46576C !important; }}
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] button {{ background: #34465B !important; color: #F6F2EA !important; }}
+[data-testid="stSidebar"] [data-baseweb="tag"] {{ background: #C8693F !important; }}
+[data-testid="stSidebar"] [data-baseweb="tag"] span {{ color: #FFF8F0 !important; }}
+[data-testid="stSidebar"] svg {{ color: #C3CCD7; }}
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h2 * {{ color: {FLAME} !important; }}
+[data-testid="stSidebar"] [data-testid="stSliderTickBarMin"], [data-testid="stSidebar"] [data-testid="stSliderTickBarMax"],
+[data-testid="stSidebar"] [data-testid="stSliderThumbValue"] {{ color: {FLAME}; }}
 [data-testid="stSidebar"] .stButton button {{ background: transparent; color: #EEE9DF; border-color: #3B4B5F; }}
 [data-testid="stSidebar"] .stButton button:hover {{ border-color: {FLAME}; color: {FLAME}; background: rgba(255,177,98,.08); }}
 

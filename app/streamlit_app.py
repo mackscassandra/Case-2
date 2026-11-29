@@ -232,8 +232,10 @@ def results_map(results: list[dict]):
         layers.append(pdk.Layer("ScatterplotLayer", off, get_position="[lon, lat]", get_fill_color="color",
                                 get_line_color=[47, 45, 42], stroked=True, line_width_min_pixels=1.5,
                                 get_radius=400, radius_min_pixels=7, pickable=True))
-        lat, lon = pins.loc[pins["code"] == sel, ["lat", "lon"]].iloc[0]
-        view = pdk.ViewState(latitude=lat, longitude=lon, zoom=9.2)
+        # fit the view to this city's offices + suggested ZIPs, never closer than a whole-metro view
+        pts = pd.concat([r["offices"][["lat", "lon"]], r["zips"][["lat", "lon"]] if len(r["zips"]) else None]).dropna()
+        view = pdk.data_utils.compute_view(pts[["lon", "lat"]], view_proportion=1)
+        view.zoom = max(6.5, min(view.zoom - 1.2, 9.0))
     else:
         view = pdk.ViewState(latitude=38.5, longitude=-96.0, zoom=2.9)
     pin_layer = pins if not zoomed else pins[pins["code"] != sel]
@@ -242,11 +244,6 @@ def results_map(results: list[dict]):
                          get_radius="r", pickable=True),
                pdk.Layer("TextLayer", pin_layer, get_position="[lon, lat]", get_text="rank", get_size=12,
                          get_color=[255, 255, 255], font_weight=700)]
-    if zoomed:   # the selected city's own pin, drawn on top
-        me = pins[pins["code"] == sel]
-        layers += [pdk.Layer("ScatterplotLayer", me, get_position="[lon, lat]", get_fill_color=[255, 177, 98, 45],
-                             get_line_color=[163, 81, 57], stroked=True, line_width_min_pixels=2,
-                             radius_units="pixels", get_radius=60)]
     st.pydeck_chart(pdk.Deck(layers=layers, map_style="light", initial_view_state=view,
                              tooltip={"text": "{tip_title}\n{tip_detail}"}), height=340)
 
