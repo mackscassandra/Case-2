@@ -14,6 +14,21 @@ import streamlit as st
 # Palette (team board): navy for structure, Burning Flame orange for highlights, rust for weak stats.
 NAVY_DK, NAVY = "#1B2632", "#2C3B4D"          # Abyssal Anchorfish Blue, Blue Fantastic
 NAVY_SOFT = "#DDE4EC"
+# Score colors (natural green / ochre yellow / brick red): used ONLY for scores and good/bad stats.
+GOOD, GOOD_SOFT, GOOD_TXT = "#4E8A57", "#DFEDDD", "#2E6A3A"
+MID, MID_SOFT, MID_TXT = "#C99A2E", "#F6EBCB", "#7A5A12"
+BAD, BAD_SOFT = "#B4473A", "#F6E0DB"
+
+
+def tone_of(pct, good: float = 67, bad: float = 34) -> str:
+    """good | mid | bad for a 0-100 number. Percentile bars use 67/34; match and fit scores use 70/50."""
+    if pct is None:
+        return "mid"
+    return "good" if pct >= good else ("bad" if pct < bad else "mid")
+
+
+def score_tone(score) -> str:
+    return tone_of(score, 70, 50)
 RUST, RUST_SOFT = "#A35139", "#F3DED6"       # Truffle Trouble: weak stats
 FLAME = "#FFB162"                              # Burning Flame: highlights, selection
 INK, MUTED, LINE, CARD, PAGE = "#1B2632", "#5F6670", "#D6CEBF", "#FBF8F2", "#EEE9DF"   # Palladian / Oatmeal neutrals
@@ -70,7 +85,8 @@ h3 {{ font-size: 1.15rem !important; }}
 .st-key-mapcol {{ padding: .8rem .9rem 1rem; }}
 .map-cap {{ display: flex; align-items: center; gap: .5rem; margin-top: .45rem; flex-wrap: wrap; }}
 .map-cap b {{ font-size: .95rem; color: {INK}; }}
-.map-cap .pill {{ background: {FLAME}; color: {NAVY_DK}; border-radius: 999px; padding: .1rem .55rem; font-size: .78rem; font-weight: 600; }}
+.spill {{ border-radius: 999px; padding: .12rem .6rem; font-size: .78rem; font-weight: 700; }}
+.spill.good {{ background: {GOOD}; color: #fff; }} .spill.mid {{ background: {MID}; color: #2B2105; }} .spill.bad {{ background: {BAD}; color: #fff; }}
 .map-cap small {{ width: 100%; color: {MUTED}; font-size: .76rem; }}
 
 /* ---------- compact card summary ---------- */
@@ -90,12 +106,13 @@ h3 {{ font-size: 1.15rem !important; }}
 .mb small {{ display: flex; justify-content: space-between; gap: .4rem; white-space: nowrap; color: {MUTED}; font-size: .74rem; }}
 .mb small b {{ color: {INK}; font-weight: 600; }}
 .mb .bar {{ height: 5px; margin-top: .2rem; }}
-.mb.bad small, .mb.bad small b {{ color: {RUST}; font-weight: 700; }}
-.ring {{ --p: 50; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
-         background: conic-gradient({NAVY} calc(var(--p) * 1%), #E4DED2 0); }}
+.mb.good small b {{ color: {GOOD_TXT}; }} .mb.mid small b {{ color: {MID_TXT}; }}
+.mb.bad small, .mb.bad small b {{ color: {BAD}; font-weight: 700; }}
+.ring {{ --p: 50; --c: {GOOD}; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
+         background: conic-gradient(var(--c) calc(var(--p) * 1%), #E4DED2 0); }}
 .ring > div {{ width: 2.85rem; height: 2.85rem; border-radius: 50%; background: {CARD}; display: grid;
                place-items: center; text-align: center; line-height: 1; }}
-.ring b {{ font-size: 1.05rem; color: {NAVY_DK}; }}
+.ring b {{ font-size: 1.05rem; color: var(--c); }}
 .ring small {{ display: block; font-size: .56rem; color: {MUTED}; text-transform: uppercase; letter-spacing: .05em; margin-top: .1rem; }}
 
 /* metric tiles (card details) */
@@ -118,7 +135,7 @@ h3 {{ font-size: 1.15rem !important; }}
 /* ---------- chips ---------- */
 .chips {{ display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .2rem; position: relative; z-index: 1; }}
 .chip {{ background: {NAVY_SOFT}; color: #2C3B4D; border-radius: 999px; padding: .22rem .7rem; font-size: .8rem; }}
-.chip.warn {{ background: {RUST}; color: #FFF6EE; font-weight: 600; }}
+.chip.warn {{ background: {BAD}; color: #FFF6EE; font-weight: 600; }}
 .chip.warn::before {{ content: "▼ "; font-size: .7em; }}
 .chip.plain {{ background: #E9E3D7; color: {INK}; }}
 
@@ -190,10 +207,11 @@ h3 {{ font-size: 1.15rem !important; }}
 .f-value {{ font-size: .9rem; color: {INK}; }}
 .bar {{ height: 7px; border-radius: 999px; background: #E4DED2; overflow: hidden; }}
 .bar > div {{ height: 100%; border-radius: 999px; }}
-.bar .good {{ background: #2C3B4D; }} .bar .mid {{ background: #B3A88F; }} .bar .low {{ background: {RUST}; }}
+.bar .good {{ background: {GOOD}; }} .bar .mid {{ background: {MID}; }} .bar .low {{ background: {BAD}; }}
 .f-verdict {{ font-size: .78rem; color: {MUTED}; margin-top: .25rem; }}
-.f-verdict.bad {{ color: {RUST}; font-weight: 700; }}
-.factor.bad {{ background: #F8E9E3; box-shadow: inset 4px 0 0 {RUST}; }}
+.f-verdict.bad {{ color: {BAD}; font-weight: 700; }}
+.f-verdict.good {{ color: {GOOD_TXT}; font-weight: 600; }}
+.factor.bad {{ background: {BAD_SOFT}; box-shadow: inset 4px 0 0 {BAD}; }}
 @media (max-width: 900px) {{ .factor {{ grid-template-columns: 1fr; gap: .3rem; }} }}
 
 /* ---------- neighborhood stat tiles (icons + flags) ---------- */
@@ -205,7 +223,8 @@ h3 {{ font-size: 1.15rem !important; }}
 .zc-head .rank {{ background: {NAVY}; color: #fff; }}
 .zc-head .zt {{ font-weight: 700; font-size: .98rem; color: {INK}; }}
 .zc-head a {{ font-size: .78rem; color: {RUST}; text-decoration: none; font-weight: 600; }}
-.zc-head .fitpill {{ margin-left: auto; background: {NAVY}; color: #fff; border-radius: 999px; padding: .15rem .6rem;
+.zc-head .spill {{ margin-left: auto; }}
+.zc-head .fitpill-old {{ margin-left: auto; background: {NAVY}; color: #fff; border-radius: 999px; padding: .15rem .6rem;
                      font-size: .78rem; font-weight: 600; }}
 .tiles {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: .45rem; margin-top: .6rem; }}
 .tile {{ display: grid; grid-template-columns: auto 1fr; gap: .1rem .5rem; align-items: center; border-radius: 10px;
@@ -214,10 +233,11 @@ h3 {{ font-size: 1.15rem !important; }}
 .tile .tv {{ font-weight: 700; font-size: .9rem; color: {INK}; line-height: 1.15; }}
 .tile .tl {{ font-size: .72rem; color: {MUTED}; line-height: 1.2; }}
 .tile .tf {{ grid-column: 1 / -1; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: .15rem; }}
-.tile.good {{ background: {NAVY_SOFT}; border-color: #B9C6D6; }}
-.tile.good .tf {{ color: {NAVY}; }}
-.tile.mid .tf {{ color: {MUTED}; }}
-.tile.bad {{ background: {RUST}; border-color: {RUST}; }}
+.tile.good {{ background: {GOOD_SOFT}; border-color: #B5D2B2; }}
+.tile.good .tf {{ color: {GOOD_TXT}; }}
+.tile.mid {{ background: {MID_SOFT}; border-color: #E5CF92; }}
+.tile.mid .tf {{ color: {MID_TXT}; }}
+.tile.bad {{ background: {BAD}; border-color: {BAD}; }}
 .tile.bad .ms, .tile.bad .tv, .tile.bad .tl, .tile.bad .tf {{ color: #FFF6EE; }}
 .zlegend {{ display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .76rem; color: {MUTED}; margin: .2rem 0 .5rem; }}
 .zlegend i {{ display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }}
@@ -273,7 +293,7 @@ def chips(items: list[str], kind: str | None = None) -> None:
 def _bar(pct: int | None) -> str:
     if pct is None:
         return '<div class="bar"></div>'
-    cls = "good" if pct >= 67 else ("mid" if pct >= 34 else "low")
+    cls = {"good": "good", "mid": "mid", "bad": "low"}[tone_of(pct)]
     return f'<div class="bar"><div class="{cls}" style="width:{max(pct, 3)}%"></div></div>'
 
 
@@ -284,7 +304,7 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
                         for f in firms) or "No matching offices"
     stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
                         for k, v, t in stats)
-    bar_html = "".join(f'<div class="mb{" bad" if p is not None and p < 34 else ""}"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
+    bar_html = "".join(f'<div class="mb {tone_of(p)}"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
                        f'{_bar(p)}</div>' for k, p in bars)
     _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
         f'<div class="cs-title">{html.escape(name)}{"<span class=star>★</span>" if saved else ""}</div>'
@@ -292,11 +312,11 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
         f'<div class="cs-stats">{stat_html}</div>'
         + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
            if bars else "")
-        + f'</div><div class="ring" style="--p:{score}" title="Match score: how well this city fits your priorities, compared with all Big 4 metros (0–100)"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
+        + f'</div><div class="ring" style="--p:{score};--c:{ {'good': GOOD, 'mid': MID, 'bad': BAD}[score_tone(score)] }" title="Match score: how well this city fits your priorities, compared with all Big 4 metros (0–100)"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
 
 
-def map_caption(title: str, pill: str, note: str) -> None:
-    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="pill">{html.escape(pill)}</span>'
+def map_caption(title: str, pill: str, note: str, score: float | None = None) -> None:
+    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="spill {score_tone(score)}">{html.escape(pill)}</span>'
         f'<small>{html.escape(note)}</small></div>')
 
 
@@ -350,10 +370,11 @@ def factor_row(name: str, weight: int, value: str, pct: int | None, verdict: str
                    else f"Better than {pct}% of Big 4 metros")
         bar = _bar(pct)
     bad = pct is not None and pct < 34
+    good = pct is not None and pct >= 67
     return (f'<div class="factor{" bad" if bad else ""}"><div><div class="f-name">{html.escape(name)}</div>'
             f'<div class="f-dots" title="Your priority: {weight} of 5">{dots}</div></div>'
             f'<div class="f-value">{html.escape(value)}</div>'
-            f'<div>{bar}<div class="f-verdict{" bad" if bad else ""}">{"▼ " if bad else ""}{html.escape(verdict)}</div></div></div>')
+            f'<div>{bar}<div class="f-verdict{" bad" if bad else " good" if good else ""}">{"▼ " if bad else "▲ " if good else ""}{html.escape(verdict)}</div></div></div>')
 
 
 def factor_list(items: list[str]) -> None:
@@ -368,15 +389,15 @@ def zip_card(rank: int, zcta: str, tiles: list[tuple[str, str, str, str]], fit: 
         f'<div class="tile {st_}"><span class="ms">{icon}</span><div class="tv">{html.escape(v)}</div>'
         f'<div class="tl">{html.escape(lbl)}</div><div class="tf">{flag[st_]}</div></div>'
         for icon, v, lbl, st_ in tiles)
-    fit_html = f'<span class="fitpill">{fit} fit</span>' if fit is not None else ""
+    fit_html = f'<span class="spill {score_tone(fit)}">{fit} fit</span>' if fit is not None else ""
     return (f'<div class="zc"><div class="zc-head"><div class="rank">{rank}</div><span class="zt">ZIP {html.escape(zcta)}</span>'
             f'<a href="{url}" target="_blank">View on map ↗</a>{fit_html}</div><div class="tiles">{tile_html}</div></div>')
 
 
 def zip_legend() -> None:
-    _md(f'<div class="zlegend"><span><i style="background:{NAVY_SOFT};border:1px solid #B9C6D6"></i>Strong vs. other ZIPs near this office</span>'
-        f'<span><i style="background:#F1ECE2;border:1px solid #E2DACB"></i>Average</span>'
-        f'<span><i style="background:{RUST}"></i>Weak: worth a closer look</span></div>')
+    _md(f'<div class="zlegend"><span><i style="background:{GOOD_SOFT};border:1px solid #B5D2B2"></i>Strong vs. other ZIPs near this office</span>'
+        f'<span><i style="background:{MID_SOFT};border:1px solid #E5CF92"></i>Average</span>'
+        f'<span><i style="background:{BAD}"></i>Weak: worth a closer look</span></div>')
 
 
 def footer(text: str) -> None:

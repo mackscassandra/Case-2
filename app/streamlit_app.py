@@ -260,7 +260,7 @@ def map_panel(results: list[dict]):
             style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match",
                               "Big dots: offices (Deloitte green, PwC red, EY yellow, KPMG blue) · "
                               "orange rings: suggested neighborhoods" if ss.get("map_view") == "This city" else
-                              "Numbered pins: your matches · rust: selected · orange ring: saved")
+                              "Numbered pins: your matches · rust: selected · orange ring: saved", score=m["score"])
 
 
 def metro_card(rank: int, r: dict, line: str):
