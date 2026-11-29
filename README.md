@@ -54,7 +54,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 ### Entered by hand (`data/manual/`)
 
 - `big4_offices.csv` — 318 US offices for Deloitte (91), EY (82), KPMG (75) and PwC (70), from each firm's official office locator (Nov 18, 2026). `office_type` marks specialty sites (Deloitte Digital, EY wavespace, Deloitte University, etc.); `notes` flags entries that needed a fix. Service-line columns are blank: the firms don't publish them per office. `01b_offices.py` adds metro and county codes automatically.
-- `salary_base.csv` — posted pay ranges from Big 4 job postings in pay-transparency states + the MPA employment report.
+- `salary_base.csv` — posted pay ranges from Big 4 job postings in pay-transparency states.
 - `state_taxes.csv` — the no-wage-tax flag is filled; add rates from the Tax Foundation.
 - `local_income_taxes.csv` — cities with local income tax (NYC, Philadelphia, etc.).
 
