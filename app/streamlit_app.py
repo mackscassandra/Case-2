@@ -288,7 +288,7 @@ def map_panel(results: list[dict]):
             style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match",
                               "Big dots: offices (Deloitte green, PwC red, EY yellow, KPMG blue) · "
                               "orange rings: suggested neighborhoods" if ss.get("map_view") == "This city" else
-                              "Numbered pins: your matches · rust: selected · orange ring: saved", score=m["score"])
+                              "Numbered pins: your matches · rust: selected · orange ring: saved", rank_pct=score_rank_pct(sel))
 
 
 def metro_card(rank: int, r: dict, line: str):
@@ -309,7 +309,7 @@ def metro_card(rank: int, r: dict, line: str):
                              "After federal, state and local income tax and payroll taxes (2026 rules, single filer)"),
                             ("Salary", money(m["salary"]),
                              "Your expected salary, adjusted for how much accountants earn in this metro (BLS)")],
-                           bars, saved)
+                           bars, saved, score_rank_pct(code))
         with st.container(horizontal=True, gap="small"):
             st.button("Hide details" if is_open else "Show details", key=f"open_{code}", width="content",
                       icon=":material/expand_less:" if is_open else ":material/expand_more:",
@@ -345,6 +345,9 @@ def factor_table(inputs: UserInputs) -> pd.DataFrame:
             pct = rows[col].rank(pct=True, ascending=higher)          # best metro -> 1.0
             n = rows[col].notna().sum()
             rows[f"pct_{cat}"] = ((pct * n - 1) / max(n - 1, 1) * 100).where(rows[col].notna())
+    # match score's rank among all office metros: colors the match ring (top third green, bottom third red)
+    n = rows["score"].notna().sum()
+    rows["pct_score"] = ((rows["score"].rank(pct=True) * n - 1) / max(n - 1, 1) * 100).where(rows["score"].notna())
     if "transit_pct" in rows:
         n = rows["transit_pct"].notna().sum()
         rows["pct_transit"] = ((rows["transit_pct"].rank(pct=True) * n - 1) / max(n - 1, 1) * 100
@@ -352,6 +355,12 @@ def factor_table(inputs: UserInputs) -> pd.DataFrame:
         if "pct_walkability" in rows:   # "Walkability and transit": average the two ranks
             rows["pct_walkability"] = rows[["pct_walkability", "pct_transit"]].mean(axis=1)
     return rows
+
+
+def score_rank_pct(code: str):
+    """Where this metro's match score ranks among all office metros (0-100), for the ring color."""
+    rows = factor_table(to_inputs(A))
+    return None if code not in rows.index or pd.isna(rows.at[code, "pct_score"]) else float(rows.at[code, "pct_score"])
 
 
 def factor_rows(code: str):

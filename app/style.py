@@ -301,9 +301,15 @@ def _bar(pct: int | None) -> str:
 
 
 def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
-                 stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool) -> None:
+                 stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool,
+                 rank_pct: float | None = None) -> None:
     """The always-visible part of a metro card: rank, name, offices, 3 numbers, top-3 priority bars, match ring."""
-    ring_color = {"good": GOOD, "mid": MID, "bad": BAD}[score_tone(score)]
+    # Color = how this score ranks among all Big 4 office metros (top third green, bottom third red);
+    # absolute cutoffs shift whenever criteria are added, ranks don't.
+    tone = tone_of(rank_pct) if rank_pct is not None else score_tone(score)
+    ring_color = {"good": GOOD, "mid": MID, "bad": BAD}[tone]
+    ring_tip = ("Match score: how well this city fits your priorities (0–100)"
+                + (f"; higher than {rank_pct:.0f}% of Big 4 office metros" if rank_pct is not None else ""))
     firm_html = "".join(f'<span class="fd"><i style="background:{FIRM_DOT.get(f, MUTED)}"></i>{html.escape(f)}</span>'
                         for f in firms) or "No matching offices"
     stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
@@ -316,11 +322,11 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
         f'<div class="cs-stats">{stat_html}</div>'
         + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
            if bars else "")
-        + f'</div><div class="ring" style="--p:{score};--c:{ring_color}" title="Match score: how well this city fits your priorities, compared with all Big 4 metros (0–100)"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
+        + f'</div><div class="ring" style="--p:{score};--c:{ring_color}" title="{html.escape(ring_tip)}"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
 
 
-def map_caption(title: str, pill: str, note: str, score: float | None = None) -> None:
-    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="spill {score_tone(score)}">{html.escape(pill)}</span>'
+def map_caption(title: str, pill: str, note: str, rank_pct: float | None = None) -> None:
+    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="spill {tone_of(rank_pct)}">{html.escape(pill)}</span>'
         f'<small>{html.escape(note)}</small></div>')
 
 
