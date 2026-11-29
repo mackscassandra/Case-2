@@ -22,7 +22,7 @@ class UserInputs:
     no_state_income_tax: bool = False
     exclude_states: tuple[str, ...] = ()
     max_rent: float | None = None                  # monthly, Zillow ZORI
-    max_miles_to_office: float | None = 20.0
+    max_miles_to_office: float | None = 15.0      # hobby (OSM) data covers 15 mi from an office
     min_walk_index: float | None = None
 
     top_n_metros: int = 5

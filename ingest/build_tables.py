@@ -91,6 +91,29 @@ def add_rent_estimate(z: pd.DataFrame) -> pd.DataFrame:
     return z
 
 
+# Neighborhood measures summarized per metro so they can count toward the CITY ranking,
+# not only the ZIP ranking inside a city. Only ZIPs near an office are used (the ones with
+# OSM data, i.e. a miles_to_office value: within OSM_RADIUS_MILES of any Big 4 office).
+# The 75th percentile is used: it describes the better neighborhoods near the offices (the
+# ones a grad would pick), and the median leaves most metros tied at zero for gyms, bars
+# and nature reserves (45%, 39% and 80% of office metros), which percentile scoring can't
+# tell apart. The app's metro cards show the same 75th-percentile values.
+NEARBY_QUANTILE = 0.75
+NEARBY_COLS = ["walk_index", "pct_transit", "per_sqmi_gym", "per_sqmi_park", "per_sqmi_nature",
+               "per_sqmi_cafe", "per_sqmi_restaurant", "per_sqmi_bar"]
+
+
+def nearby_by_metro(z: pd.DataFrame) -> pd.DataFrame | None:
+    if "miles_to_office" not in z:
+        return None
+    near = z[z["miles_to_office"].notna() & z["cbsa_code"].notna()]
+    cols = [c for c in NEARBY_COLS if c in near]
+    g = near.groupby("cbsa_code")
+    out = g[cols].quantile(NEARBY_QUANTILE).add_prefix("nearby_")
+    out["nearby_zips"] = g.size()
+    return out.reset_index()
+
+
 def main():
     print("Building zip_features")
     z = load("geo_zcta", ["zcta", "land_sqmi", "lat", "lon", "county_fips", "state", "cbsa_code"])
@@ -110,6 +133,7 @@ def main():
     for name in ["acs_cbsa", "bea_rpp_cbsa", "bls_accountant_wages_cbsa", "climate_metro", "public_land_metro"]:
         m = join(m, load(name), "cbsa_code")
     m = join(m, crime_by_metro(), "cbsa_code")
+    m = join(m, nearby_by_metro(z), "cbsa_code")
     # TODO: join acs_offices (from 12_census_offices.py) here. It is long-format
     #   (office x acs_year x level), so first pick the latest acs_year and level="tract",
     #   then aggregate per cbsa_code (needs cbsa_code on each office; it is a column in

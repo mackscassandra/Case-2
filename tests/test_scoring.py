@@ -112,7 +112,8 @@ def test_available_categories_follow_the_loaded_data(tables):
     have = available_categories(crits, tables)
     assert {"pay", "cost_of_living", "safety"} <= have          # metro columns + derived pay
     no_zip = {k: v for k, v in tables.items() if k != "zip"}
-    assert "walkability" in have and "walkability" not in available_categories(crits, no_zip)
+    assert "housing" in have and "housing" not in available_categories(crits, no_zip)   # ZIP-only
+    assert "walkability" in available_categories(crits, no_zip)   # also summarized per metro
     assert "pay" in available_categories(crits, no_zip)          # metro-level still works
 
 

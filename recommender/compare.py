@@ -13,11 +13,11 @@ from .schemas import UserInputs
 from .scoring import offers_line, score_all_metros
 
 # How each category is shown when comparing metros: (column in the comparison table,
-# higher_is_better, formatter). Neighborhood categories use the metro's ZIP medians.
+# higher_is_better, formatter). Neighborhood categories summarize ZIPs near the offices.
 # Commute to office is left out: it's a distance, which only exists per neighborhood.
 # Transit use is shown next to walkability (same scored category, "Walkability and transit").
 METRIC = {
-    "pay":                 ("real_take_home",    True,  lambda v: f"${v:,.0f}",  "real take-home"),
+    "pay":                 ("salary",            True,  lambda v: f"${v:,.0f}",  "expected salary"),
     "cost_of_living":      ("rpp_all",           False, lambda v: f"{v:.0f}",    "price level (US = 100)"),
     "taxes":               ("tax_pct",           False, lambda v: f"{v:.1f}%",   "state + local income tax"),
     "safety":              ("violent_per_100k",  False, lambda v: f"{v:,.0f}",   "violent crimes per 100k"),
@@ -31,8 +31,15 @@ METRIC = {
 }
 
 
+NEARBY_QUANTILE = 0.75   # same summary the city ranking uses (ingest/build_tables.py)
+
+
 def _zip_medians(zips: pd.DataFrame, codes: list[str]) -> pd.DataFrame:
-    """Neighborhood measures summarized per metro (ZIPs near an office where available)."""
+    """Neighborhood measures summarized per metro (ZIPs near an office where available).
+
+    Rent is the median (typical rent). Amenities and walkability are the 75th percentile,
+    the better neighborhoods near the offices, matching what the city ranking scores.
+    """
     z = zips[zips["cbsa_code"].isin(codes)].copy()
     if "miles_to_office" in z and z["miles_to_office"].notna().any():
         near = z[z["miles_to_office"].notna()]
@@ -42,7 +49,10 @@ def _zip_medians(zips: pd.DataFrame, codes: list[str]) -> pd.DataFrame:
     z = z.assign(parks_gyms=col("per_sqmi_park").fillna(0) + col("per_sqmi_gym").fillna(0),
                  cafes_restaurants=col("per_sqmi_cafe").fillna(0) + col("per_sqmi_restaurant").fillna(0),
                  bars=col("per_sqmi_bar"), median_rent=col("rent_est"), walk_index=col("walk_index"))
-    return z.groupby("cbsa_code")[["median_rent", "walk_index", "parks_gyms", "cafes_restaurants", "bars"]].median()
+    g = z.groupby("cbsa_code")
+    out = g[["walk_index", "parks_gyms", "cafes_restaurants", "bars"]].quantile(NEARBY_QUANTILE)
+    out["median_rent"] = g["median_rent"].median()
+    return out
 
 
 def compare_metros(tables: dict[str, pd.DataFrame], inputs: UserInputs, codes: list[str]) -> pd.DataFrame:
@@ -64,7 +74,8 @@ def compare_metros(tables: dict[str, pd.DataFrame], inputs: UserInputs, codes: l
     out["violent_per_100k"] = m.get("violent_per_100k")
     out["pct_22_34"] = m.get("pct_age_22_34") * 100
     out["pct_kids"] = m.get("pct_hh_with_kids") * 100 if "pct_hh_with_kids" in m else float("nan")
-    out["transit_pct"] = m.get("pct_transit") * 100 if "pct_transit" in m else float("nan")
+    tcol = "nearby_pct_transit" if "nearby_pct_transit" in m else "pct_transit"   # what the score uses
+    out["transit_pct"] = m[tcol] * 100 if tcol in m else float("nan")
     out["summer_high_f"] = m.get("summer_high_f")
     out["winter_low_f"] = m.get("winter_low_f")
     off = tables["offices"]

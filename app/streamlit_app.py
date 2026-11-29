@@ -33,7 +33,7 @@ FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230
 DEFAULT_WEIGHTS = {"pay": 4, "cost_of_living": 3, "taxes": 3, "safety": 3, "housing": 3, "commute": 3,
                    "walkability": 2}
 TOP_N = 8                                         # compact cards make room for more matches
-MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 30, 15   # hobby data covers ZIPs within 15 mi of an office
+MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 15, 15   # hobby data only covers ZIPs within 15 mi of an office
 
 
 # ------------------------------------------------------------------ data
@@ -48,8 +48,17 @@ def get_tables() -> tuple[dict[str, pd.DataFrame], bool]:
 tables, using_demo = get_tables()
 labels, crits = load_criteria()
 have = available_categories(crits, tables)
-city_cats = [k for k in labels if k in have and any(c.category == k and c.level == "metro" for c in crits)]
+def _metro_cols(cat: str) -> list[str]:
+    return [c.column for c in crits if c.category == cat and c.level == "metro"]
+
+
+# "The city": metro-wide measures. "The neighborhood": scored per ZIP; the lifestyle ones are
+# also summarized per metro from ZIPs near the offices ("nearby_" columns), so they move the
+# city ranking too.
+city_cats = [k for k in labels if k in have and _metro_cols(k)
+             and not any(c.startswith("nearby_") for c in _metro_cols(k))]
 hood_cats = [k for k in labels if k in have and k not in city_cats]
+both_cats = [k for k in hood_cats if _metro_cols(k)]
 STATES = sorted(tables["offices"]["state"].dropna().unique())
 
 
@@ -95,6 +104,9 @@ def what_matters(p: str):
     for k in city_cats:
         A["weights"][k] = st.slider(labels[k], 0, 5, int(A["weights"].get(k, 0)), key=f"{p}w_{k}")
     st.markdown("**The neighborhood**")
+    if both_cats:
+        st.caption(", ".join(labels[k] for k in both_cats) + " also shape which cities you see, using the "
+                   "neighborhoods within 15 miles of each city's offices.")
     for k in hood_cats:
         A["weights"][k] = st.slider(labels[k], 0, 5, int(A["weights"].get(k, 0)), key=f"{p}w_{k}")
 
@@ -278,7 +290,8 @@ def metro_card(rank: int, r: dict, line: str):
     with st.container(key=f"card{'_sel' if is_sel else ''}_{code}"):
         style.card_summary(rank, m["cbsa_name"], round(m["score"]), firms, line,
                            [("Real take-home", money(m["real_take_home"]),
-                             "After-tax pay adjusted for local prices (BEA, US = 100)"),
+                             "After-tax pay adjusted for local prices (BEA, US = 100). Shown for reference: salary, taxes and "
+                             "cost of living are scored separately so none counts twice"),
                             ("After tax", money(m["net"]),
                              "After federal, state and local income tax and payroll taxes (2026 rules, single filer)"),
                             ("Salary", money(m["salary"]),
@@ -353,8 +366,9 @@ def factor_rows(code: str):
     extra = []
     if pd.notna(r.get("summer_high_f")):
         extra.append(f"Summer high {r['summer_high_f']:.0f}°F · winter low {r['winter_low_f']:.0f}°F")
-    st.caption(" · ".join(extra + ["Bars compare this metro with all Big 4 office metros. Rent, walkability and "
-                                   "amenities are medians of ZIPs near the offices. Priorities set to 0 are hidden."]))
+    st.caption(" · ".join(extra + ["Bars compare this metro with all Big 4 office metros. Rent is the median of ZIPs "
+                                   "within 15 miles of the offices; walkability and amenities describe the better "
+                                   "neighborhoods there (75th percentile). Priorities set to 0 are hidden."]))
 
 
 def offices_table(offs: pd.DataFrame, line: str):

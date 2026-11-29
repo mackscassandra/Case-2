@@ -20,6 +20,14 @@ def demo_tables() -> dict[str, pd.DataFrame]:
         "violent_per_100k": [400, 350, 550, 450, 500, 420],
         "property_per_100k": [2500, 1500, 2200, 3500, 3000, 2600],
         "pct_age_22_34": [0.24, 0.20, 0.19, 0.22, 0.21, 0.17],
+        "nearby_walk_index": [11.0, 16.5, 14.0, 13.5, 12.5, 12.0],
+        "nearby_pct_transit": [0.02, 0.30, 0.12, 0.10, 0.05, 0.04],
+        "nearby_per_sqmi_gym": [2.0, 9.0, 4.0, 3.5, 3.0, 2.5],
+        "nearby_per_sqmi_park": [1.5, 4.0, 2.5, 3.0, 2.0, 1.0],
+        "nearby_per_sqmi_nature": [0.4, 0.2, 0.1, 0.9, 0.6, 0.3],
+        "nearby_per_sqmi_cafe": [3.0, 12.0, 5.0, 6.0, 4.0, 3.5],
+        "nearby_per_sqmi_restaurant": [8.0, 30.0, 14.0, 12.0, 10.0, 11.0],
+        "nearby_per_sqmi_bar": [6.0, 4.0, 2.0, 1.5, 1.0, 0.5],
     })
     offices = pd.DataFrame({
         "firm": ["Deloitte", "PwC", "EY", "KPMG", "Deloitte", "EY", "KPMG"],
