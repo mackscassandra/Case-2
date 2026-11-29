@@ -9,14 +9,14 @@
 # Political data must never appear here (enforced in criteria.py).
 
 categories:
-  pay:                 "Take-home pay"
+  pay:                 "Salary"
   cost_of_living:      "Cost of living"
   taxes:               "Taxes"
   safety:              "Safety"
   young_professionals: "Young-professional crowd"
   housing:             "Rent"
   walkability:         "Walkability and transit"
-  fitness_outdoors:    "Gyms, parks, trails and public land"
+  fitness_outdoors:    "Gyms, parks, nature and public land"
   food_coffee:         "Cafés and restaurants"
   nightlife:           "Nightlife"
   family:              "Family-friendliness"
@@ -24,14 +24,26 @@ categories:
 
 criteria:
   # ---------------- metro level ----------------
-  - {name: real_take_home,    column: real_take_home,     level: metro, direction: higher, category: pay,                 mvp: true,  label: "Take-home pay after taxes and prices"}
-  - {name: price_level,       column: rpp_all,            level: metro, direction: lower,  category: cost_of_living,      mvp: true,  label: "Overall price level"}
-  - {name: housing_prices,    column: rpp_housing,        level: metro, direction: lower,  category: cost_of_living,      mvp: true,  label: "Housing price level"}
+  # Pay, taxes and prices are scored separately so none is counted twice. (Real take-home
+  # pay combines all three; it is shown on the cards but not scored.)
+  - {name: salary,            column: salary,             level: metro, direction: higher, category: pay,                 mvp: true,  label: "Expected salary in this metro"}
+  - {name: price_level,       column: rpp_all,            level: metro, direction: lower,  category: cost_of_living,      mvp: true,  label: "Overall price level (housing included)"}
   - {name: income_tax_rate,   column: income_tax_rate,    level: metro, direction: lower,  category: taxes,               mvp: true,  label: "State + local income tax"}
   - {name: violent_crime,     column: violent_per_100k,   level: metro, direction: lower,  category: safety,              mvp: true,  label: "Violent crime rate"}
   - {name: property_crime,    column: property_per_100k,  level: metro, direction: lower,  category: safety,              mvp: true,  label: "Property crime rate"}
   - {name: metro_young,       column: pct_age_22_34,      level: metro, direction: higher, category: young_professionals, mvp: true,  label: "Share of people aged 22-34"}
   - {name: public_land,       column: public_open_pct_30mi, level: metro, direction: higher, category: fitness_outdoors, mvp: true,  label: "Public open land within 30 miles"}
+  # Neighborhoods near the offices, summarized per metro (median of ZIPs within 15 miles of
+  # an office; built in ingest/build_tables.py). These let lifestyle priorities move the
+  # CITY ranking, not only the ZIP ranking inside a city.
+  - {name: metro_walk,        column: nearby_walk_index,          level: metro, direction: higher, category: walkability,      mvp: true, label: "Walkability near the offices"}
+  - {name: metro_transit,     column: nearby_pct_transit,         level: metro, direction: higher, category: walkability,      mvp: true, label: "Transit commuting near the offices"}
+  - {name: metro_gyms,        column: nearby_per_sqmi_gym,        level: metro, direction: higher, category: fitness_outdoors, mvp: true, label: "Gyms near the offices"}
+  - {name: metro_parks,       column: nearby_per_sqmi_park,       level: metro, direction: higher, category: fitness_outdoors, mvp: true, label: "Parks near the offices"}
+  - {name: metro_nature,      column: nearby_per_sqmi_nature,     level: metro, direction: higher, category: fitness_outdoors, mvp: true, label: "Nature reserves near the offices"}
+  - {name: metro_cafes,       column: nearby_per_sqmi_cafe,       level: metro, direction: higher, category: food_coffee,      mvp: true, label: "Cafés near the offices"}
+  - {name: metro_restaurants, column: nearby_per_sqmi_restaurant, level: metro, direction: higher, category: food_coffee,      mvp: true, label: "Restaurants near the offices"}
+  - {name: metro_bars,        column: nearby_per_sqmi_bar,        level: metro, direction: higher, category: nightlife,        mvp: true, label: "Bars near the offices"}
 
   # ---------------- ZIP level ----------------
   - {name: rent,              column: rent_est,           level: zip, direction: lower,  category: housing,             mvp: true,  label: "Typical rent (Zillow, or estimated from Census)"}
@@ -39,7 +51,7 @@ criteria:
   - {name: transit_share,     column: pct_transit,        level: zip, direction: higher, category: walkability,         mvp: true,  label: "Share commuting by transit"}
   - {name: gyms,              column: per_sqmi_gym,       level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Gyms per square mile"}
   - {name: parks,             column: per_sqmi_park,      level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Parks per square mile"}
-  - {name: trails,            column: n_trail,            level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Hiking routes nearby"}
+  - {name: nature,            column: per_sqmi_nature,    level: zip, direction: higher, category: fitness_outdoors,    mvp: true,  label: "Nature reserves per square mile"}
   - {name: cafes,             column: per_sqmi_cafe,      level: zip, direction: higher, category: food_coffee,         mvp: true,  label: "Cafés per square mile"}
   - {name: restaurants,       column: per_sqmi_restaurant, level: zip, direction: higher, category: food_coffee,        mvp: true,  label: "Restaurants per square mile"}
   - {name: bars,              column: per_sqmi_bar,       level: zip, direction: higher, category: nightlife,           mvp: true,  label: "Bars per square mile"}

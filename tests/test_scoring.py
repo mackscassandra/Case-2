@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -112,7 +114,8 @@ def test_available_categories_follow_the_loaded_data(tables):
     have = available_categories(crits, tables)
     assert {"pay", "cost_of_living", "safety"} <= have          # metro columns + derived pay
     no_zip = {k: v for k, v in tables.items() if k != "zip"}
-    assert "walkability" in have and "walkability" not in available_categories(crits, no_zip)
+    assert "housing" in have and "housing" not in available_categories(crits, no_zip)   # ZIP-only
+    assert "walkability" in available_categories(crits, no_zip)   # also summarized per metro
     assert "pay" in available_categories(crits, no_zip)          # metro-level still works
 
 
@@ -132,3 +135,11 @@ def test_load_tables_without_zip_file(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "PROCESSED", proc)
     t = data.load_tables()
     assert "metro" in t and "zip" not in t
+
+
+def test_distance_capped_at_hobby_data_radius():
+    """Hobby (OSM) data covers ZIPs within 15 miles of an office; don't default past it."""
+    import re
+    assert UserInputs().max_miles_to_office == 15
+    app = (Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py").read_text()
+    assert re.search(r"MILES_MIN, MILES_MAX, MILES_DEFAULT = \d+, 15, 15", app)

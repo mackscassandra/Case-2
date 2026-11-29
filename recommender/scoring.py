@@ -180,11 +180,23 @@ def score_table(df: pd.DataFrame, level: str, inputs: UserInputs, group: str | N
 # ----------------------------------------------------------------- public API
 def score_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs: UserInputs,
                  state_grid: pd.DataFrame | None = None) -> pd.DataFrame:
-    m = filter_metros(prepare_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs,
-                                     state_grid), inputs)
+    """Score every Big 4 metro, then apply the user's must-haves.
+
+    Scoring before filtering keeps each metro's score stable when filters change, so a
+    metro saved for comparison shows the same score on its card and in the comparison.
+    """
+    m = prepare_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs, state_grid)
     if m.empty:
         return m
-    return score_table(m, "metro", inputs).head(inputs.top_n_metros)
+    scored = score_table(m, "metro", inputs)
+    return filter_metros(scored, inputs).head(inputs.top_n_metros)
+
+
+def score_all_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs: UserInputs,
+                     state_grid: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Every Big 4 metro scored, no filters applied (used to compare saved metros)."""
+    m = prepare_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs, state_grid)
+    return score_table(m, "metro", inputs) if len(m) else m
 
 
 def rank_offices(offices, cbsa_code: str, metro_row: pd.Series, salary_base, inputs: UserInputs) -> pd.DataFrame:

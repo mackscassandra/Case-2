@@ -15,7 +15,8 @@ source .venv/bin/activate
 
 # Reinstall only when the requirements file changed.
 STAMP=.venv/.app-requirements.sha
-SUM=$(cat requirements.txt requirements-app.txt | sha256sum | cut -d' ' -f1)
+hash_files() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }  # macOS has shasum
+SUM=$(cat requirements.txt requirements-app.txt | hash_files | cut -d' ' -f1)
 if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$SUM" ]; then
   pip install -q -r requirements.txt -r requirements-app.txt
   echo "$SUM" > "$STAMP"

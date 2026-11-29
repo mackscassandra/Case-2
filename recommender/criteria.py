@@ -41,7 +41,7 @@ def load_criteria(path: Path | None = None) -> tuple[dict[str, str], list[Criter
 
 
 # Columns the engine computes itself (they are not in the processed tables).
-DERIVED_COLUMNS = {"metro": {"real_take_home", "income_tax_rate"}, "zip": {"miles_to_office"}}
+DERIVED_COLUMNS = {"metro": {"salary", "real_take_home", "income_tax_rate"}, "zip": {"miles_to_office"}}
 
 
 def available_categories(crits: list[Criterion], tables: dict) -> set[str]:
