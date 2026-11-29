@@ -5,7 +5,7 @@ A web app that recommends a Big 4 firm, office, metro and neighborhood to soon-t
 ## Quick start
 
 ```bash
-git clone <this repo> && cd big4-recommender
+git clone <this repo> && cd Case-2
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env        # then paste in your free API keys
@@ -28,7 +28,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 | Key | Used by | Sign up |
 | --- | --- | --- |
-| `CENSUS_API_KEY` | 02_census_acs | https://api.census.gov/data/key_signup.html |
+| `CENSUS_API_KEY` | 02_census_acs, 12_census_offices, 17_census_offices_county | https://api.census.gov/data/key_signup.html |
 | `BEA_API_KEY` | 03_bea_rpp | https://apps.bea.gov/api/signup/ |
 | `FBI_API_KEY` | 11_fbi_crime | https://api.data.gov/signup/ |
 | `GOOGLE_PLACES_API_KEY` | 10_google_places_cafes (optional) | Google Cloud console; set a budget cap first |
@@ -37,8 +37,8 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 | Step | Dataset | Level | Output (`data/processed/`) |
 | --- | --- | --- | --- |
-| 01b | Big 4 offices placed in metros and counties | office | `offices` |
 | 01 | Census cartographic boundaries (CBSA 2023, county 2023, ZCTA 2020) | metro / county / ZIP | `geo_cbsa`, `geo_county`, `geo_zcta` |
+| 01b | Big 4 offices placed in metros and counties | office | `offices` |
 | 02 | Census ACS 5-year: age, education, income, rent, home value, property tax, kids, commuting | ZIP + metro | `acs_zcta`, `acs_cbsa` |
 | 03 | BEA Regional Price Parities (cost of living, US = 100) | metro + state | `bea_rpp_cbsa`, `bea_rpp_state` |
 | 04 | BLS OEWS wages, Accountants & Auditors (13-2011) | metro | `bls_accountant_wages_cbsa` |
@@ -48,14 +48,20 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | 09 | OpenStreetMap: cafes, restaurants, bars, gyms, sports centres, parks, dog parks, nature reserves, hiking trails, culture (cinemas, theatres, museums), childcare | ZIP | `osm_points`, `osm_amenities_zip` (+ `.csv`) |
 | 10 | Google Places cafe ratings (optional) | ZIP | `google_cafes_zip` |
 | 11 | FBI Crime Data Explorer (violent + property) | police agency → metro | `fbi_crime_agency` |
+| 12 | ACS profile of each office's census tract, county and state, five vintages | office | `acs_offices` |
+| 17 | ACS county profile of each office's county, 2021-latest | office | `acs_offices_county` |
+| 20 | Public open land within 30 miles of each office (USGS PAD-US 4.1) | metro | `public_land_metro` |
 | 16 | NOAA 1991-2020 climate normals: avg temp, summer high, winter low, 90°F+ days, freezing days, rain, rainy days, snow | office city → metro | `climate_city`, `climate_metro` |
+| 16 (tax) | State income tax by salary, $40k-$200k (PolicyEngine-US; not in `run_all.py`, needs `requirements-tax.txt`) | state | `state_income_tax` |
+| 19 | Entry-level salary survey aggregates (not in `run_all.py`) | firm × service line | `salary_survey_entry` |
+| 14 / 15 | WageScape job postings (GitHub workflow) and the audit/tax/advisory codes derived from them | posting / office | `wagescape/*`, `office_service_postings` |
 | build | Everything joined | ZIP + metro | `zip_features`, `metro_features` |
 
 ### Entered by hand (`data/manual/`)
 
-- `big4_offices.csv` — 318 US offices for Deloitte (91), EY (82), KPMG (75) and PwC (70), from each firm's official office locator (Nov 18, 2026). `office_type` marks specialty sites (Deloitte Digital, EY wavespace, Deloitte University, etc.); `notes` flags entries that needed a fix. Service-line columns are blank: the firms don't publish them per office. `01b_offices.py` adds metro and county codes automatically.
-- `salary_base.csv` — posted pay ranges from Big 4 job postings in pay-transparency states + the MPA employment report.
-- `state_taxes.csv` — the no-wage-tax flag is filled; add rates from the Tax Foundation.
+- `big4_offices.csv` — 318 US offices for Deloitte (91), EY (82), KPMG (75) and PwC (70), from each firm's official office locator (Nov 18, 2026). `office_type` marks specialty sites (Deloitte Digital, EY wavespace, Deloitte University, etc.); `notes` flags entries that needed a fix. `audit` / `tax` / `advisory` are coded 1/0 from real job postings by `15_office_service_lines.py` (see below); the 10 specialty sites are left blank to code by hand. `01b_offices.py` adds metro and county codes automatically.
+- `salary_base.csv` — entry-level pay ranges by firm and service line (25th–75th percentile) from a crowd-sourced, self-reported Big 4 salary survey. `19_salary_survey.py` writes a draft (`data/processed/salary_base_survey_draft.csv`) to copy in; see [docs/salary_sources.md](docs/salary_sources.md).
+- `state_taxes.csv` — wage-tax flag and effective rate at $75k, filled by `16_state_income_tax.py` (PolicyEngine-US; run it with `pip install -r requirements-tax.txt`). The sales-tax column is still blank.
 - `local_income_taxes.csv` — cities with local income tax (NYC, Philadelphia, etc.).
 
 ### Not yet built (stretch)
