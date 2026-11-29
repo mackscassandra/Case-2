@@ -274,6 +274,17 @@ h3 {{ font-size: 1.15rem !important; }}
 .wu-verdict p b {{ color: {FLAME}; }}
 .wu-points p {{ margin: .25rem 0; font-size: .86rem; color: {INK}; }}
 
+/* ---------- priority scale legend ---------- */
+.levels {{ display: flex; flex-wrap: wrap; gap: .3rem; margin: .1rem 0 .7rem; }}
+.levels span {{ display: inline-flex; align-items: center; gap: .35rem; font-size: .76rem; color: {MUTED};
+               background: #F1ECE2; border: 1px solid #E2DACB; border-radius: 999px; padding: .15rem .6rem .15rem .2rem; }}
+.levels b {{ display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%;
+            background: {NAVY}; color: #fff; font-size: .68rem; }}
+.levels .hint {{ background: transparent; border: 0; padding-left: 0; }}
+[data-testid="stSidebar"] .levels span {{ background: rgba(255,255,255,.06); border-color: #3B4B5F; color: #C3CCD7; }}
+[data-testid="stSidebar"] .levels b {{ background: #C8693F; }}
+[data-testid="stSidebar"] .levels .hint {{ background: transparent; border: 0; padding-left: 0; }}
+
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
 """
@@ -468,6 +479,12 @@ def _verdict_html(v: str) -> str:
         city, rest = v[len("Choose "):].split(" if ", 1)
         return f"Choose <b>{html.escape(city)}</b> if {html.escape(rest)}"
     return html.escape(v)
+
+
+def level_legend(levels: dict[int, str]) -> None:
+    """Compact key for the 1-5 priority sliders."""
+    items = "".join(f"<span><b>{n}</b>{html.escape(t)}</span>" for n, t in levels.items())
+    _md(f'<div class="levels">{items}<span class="hint">Everything starts at 3. Move what you care about.</span></div>')
 
 
 def footer(text: str) -> None:

@@ -46,8 +46,9 @@ st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="馃椇锔
 style.inject()
 
 FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230, 0], "KPMG": [0, 51, 141]}
-DEFAULT_WEIGHTS = {"pay": 4, "cost_of_living": 3, "taxes": 3, "safety": 3, "housing": 3, "commute": 3,
-                   "walkability": 2}
+# Priority scale: every priority starts in the middle (3) so the user sets their own emphasis.
+LEVELS = {1: "Not important", 2: "Nice to have", 3: "Matters", 4: "Important", 5: "Top priority"}
+DEFAULT_LEVEL = 3
 TOP_N = 8                                         # compact cards make room for more matches
 MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 15, 15   # hobby data only covers ZIPs within 15 mi of an office
 
@@ -81,7 +82,7 @@ STATES = sorted(tables["offices"]["state"].dropna().unique())
 # ------------------------------------------------------------------ answers (session state)
 def default_answers() -> dict:
     return {"service_line": SERVICE_LINES[0], "firms": list(FIRMS), "salary": 80_000,
-            "weights": {k: DEFAULT_WEIGHTS.get(k, 0) for k in city_cats + hood_cats},
+            "weights": {k: DEFAULT_LEVEL for k in city_cats + hood_cats},
             "no_tax": False, "exclude": [], "max_rent": 0, "max_miles": MILES_DEFAULT}
 
 
@@ -115,17 +116,24 @@ def about_you(p: str):
              "pay level (BLS) to estimate what you'd earn there.")
 
 
+def priority(label: str, k: str, p: str) -> int:
+    """1-5 slider whose value reads as a level ("3 路 Matters"), starting in the middle."""
+    v = int(A["weights"].get(k) or DEFAULT_LEVEL)
+    return st.select_slider(label, options=list(LEVELS), value=min(max(v, 1), 5), key=f"{p}w_{k}",
+                            format_func=lambda n: f"{n} 路 {LEVELS[n]}")
+
+
 def what_matters(p: str):
-    st.caption("0 = doesn't matter 路 5 = very important")
+    style.level_legend(LEVELS)
     st.markdown("**The city**")
     for k in city_cats:
-        A["weights"][k] = st.slider(labels[k], 0, 5, int(A["weights"].get(k, 0)), key=f"{p}w_{k}")
+        A["weights"][k] = priority(labels[k], k, p)
     st.markdown("**The neighborhood**")
     if both_cats:
         st.caption(", ".join(labels[k] for k in both_cats) + " also shape which cities you see, using the "
                    "neighborhoods within 15 miles of each city's offices.")
     for k in hood_cats:
-        A["weights"][k] = st.slider(labels[k], 0, 5, int(A["weights"].get(k, 0)), key=f"{p}w_{k}")
+        A["weights"][k] = priority(labels[k], k, p)
 
 
 def must_haves(p: str):
@@ -418,7 +426,7 @@ def factor_rows(code: str):
         extra.append(f"Summer high {r['summer_high_f']:.0f}掳F 路 winter low {r['winter_low_f']:.0f}掳F")
     st.caption(" 路 ".join(extra + ["Bars compare this metro with all Big 4 office metros. Rent is the median of ZIPs "
                                    "within 15 miles of the offices; walkability and amenities describe the better "
-                                   "neighborhoods there (75th percentile). Priorities set to 0 are hidden."]))
+                                   "neighborhoods there (75th percentile). Ordered by your priority."]))
 
 
 def offices_table(offs: pd.DataFrame, line: str):
