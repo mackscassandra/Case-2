@@ -18,13 +18,29 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.demo_data import demo_tables  # noqa: E402
-from app import style  # noqa: E402
-from app.map_labels import office_tips, zip_tips  # noqa: E402
-from recommender import UserInputs, load_tables, recommend  # noqa: E402
-from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
-from recommender.criteria import available_categories, load_criteria  # noqa: E402
-from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
+# Live preview pulls new code while the app runs. If a rerun lands mid-update (a file half written),
+# wait a moment and rerun instead of showing an error. Gives up after 3 tries so real bugs still surface.
+try:
+    from app.demo_data import demo_tables  # noqa: E402
+    from app import style  # noqa: E402
+    from app.map_labels import office_tips, zip_tips  # noqa: E402
+    from recommender import UserInputs, load_tables, recommend  # noqa: E402
+    from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
+    from recommender.criteria import available_categories, load_criteria  # noqa: E402
+    from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
+    st.session_state["_import_retries"] = 0
+except (ImportError, SyntaxError):
+    import importlib
+    import time
+    tries = st.session_state.get("_import_retries", 0)
+    if tries >= 3:
+        raise
+    st.session_state["_import_retries"] = tries + 1
+    for mod in [m for m in sys.modules if m == "app" or m.startswith(("app.", "recommender"))]:
+        sys.modules.pop(mod, None)
+    importlib.invalidate_caches()
+    time.sleep(1.5)
+    st.rerun()
 
 st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="🗺️", layout="wide")
 style.inject()
