@@ -1,7 +1,8 @@
-"""Visual layer for the Streamlit app: extra CSS on top of .streamlit/config.toml, plus small HTML helpers.
+"""Visual layer for the Streamlit app: CSS on top of .streamlit/config.toml, plus small HTML helpers.
 
 Kept separate from app logic so design edits never touch scoring or data code.
-Containers are styled by their `key` (Streamlit adds a `st-key-<key>` class), e.g. key="hero", key="card_12420".
+Containers are styled by their `key` (Streamlit adds a `st-key-<key>` class), e.g. key="hero", key="card_12420",
+key="card_sel_12420" (the city selected on the map), key="mapcol" (the sticky map panel).
 """
 from __future__ import annotations
 
@@ -10,109 +11,165 @@ import re
 
 import streamlit as st
 
-SAGE, SAGE_SOFT, CLAY, CLAY_SOFT = "#4F6F62", "#E3ECE6", "#B5704F", "#F3E4DA"
-INK, MUTED, LINE, CARD = "#2F2D2A", "#6E675D", "#DDD4C6", "#FFFDF9"
+# Palette: deep forest + sage for structure, terracotta for emphasis, warm sand neutrals.
+FOREST, FOREST_2 = "#2C4A3F", "#3F6355"
+SAGE, SAGE_SOFT = "#4F6F62", "#E2ECE5"
+CLAY, CLAY_SOFT = "#B5704F", "#F4E3D8"
+GOLD = "#C9A03E"
+INK, MUTED, LINE, CARD, PAGE = "#2F2D2A", "#736B60", "#E2D9CB", "#FFFDF9", "#F2EFE8"
+FIRM_DOT = {"Deloitte": "#7FA35A", "PwC": "#C0643F", "EY": "#C9A93E", "KPMG": "#4C6A93"}
 
 CSS = f"""
 <style>
-/* ---------- page ---------- */
-.block-container {{ padding-top: 3.5rem; max-width: 1180px; }}
+/* ---------- page + scale ---------- */
+.stApp {{ background:
+    radial-gradient(1200px 420px at 85% -120px, rgba(181,112,79,.10), transparent 60%),
+    radial-gradient(900px 380px at -10% -80px, rgba(79,111,98,.12), transparent 60%), {PAGE}; }}
+.block-container {{ padding-top: 3.2rem; padding-bottom: 2rem; max-width: 1320px; }}
+header[data-testid="stHeader"] {{ background: transparent; }}
 [data-testid="stCaptionContainer"], .stCaption {{ color: {MUTED}; }}
+h1 {{ font-size: 1.9rem !important; letter-spacing: -.02em; }}
+h3 {{ font-size: 1.15rem !important; }}
 
-/* ---------- hero band (questionnaire + results headers) ---------- */
-.st-key-hero {{
-  background: linear-gradient(120deg, {SAGE_SOFT} 0%, #F1ECE3 55%, {CLAY_SOFT} 100%);
-  border: 1px solid {LINE}; border-radius: 16px; padding: 1.6rem 1.8rem 1.2rem;
+/* ---------- top band (questionnaire + results) ---------- */
+.st-key-hero, .topbar {{
+  background: linear-gradient(118deg, {FOREST} 0%, {FOREST_2} 62%, #6B5A45 130%);
+  border-radius: 16px; padding: 1.3rem 1.6rem 1.1rem; color: #F6F1E8;
+  box-shadow: 0 10px 30px rgba(44,74,63,.18); position: relative; overflow: hidden; margin-bottom: 1rem;
 }}
-.st-key-hero h1 {{ font-size: 2.1rem; letter-spacing: -0.02em; padding-bottom: .2rem; }}
-.eyebrow {{ text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 600;
-            color: {CLAY}; margin-bottom: .25rem; }}
+.st-key-hero::after, .topbar::after {{ content: ""; position: absolute; right: -60px; top: -80px; width: 260px;
+  height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(201,160,62,.28), transparent 70%); }}
+.st-key-hero h1, .topbar h1 {{ color: #FBF7F0 !important; padding: .1rem 0 .2rem; margin: 0; }}
+.eyebrow {{ text-transform: uppercase; letter-spacing: .14em; font-size: .7rem; font-weight: 600; color: #E9B48F; }}
+.hero-sub {{ color: #D9E3DC; font-size: .9rem; margin: .1rem 0 .5rem; }}
+.topbar .chips {{ margin-top: .5rem; }}
+.topbar .chip {{ background: rgba(255,255,255,.13); color: #F6F1E8; border: 1px solid rgba(255,255,255,.18); }}
 
-/* ---------- step indicator ---------- */
-.steps {{ display: flex; gap: .5rem; margin: .4rem 0 .2rem; flex-wrap: wrap; }}
-.step {{ display: flex; align-items: center; gap: .45rem; padding: .35rem .8rem; border-radius: 999px;
-         font-size: .85rem; color: {MUTED}; background: rgba(255,255,255,.55); border: 1px solid {LINE}; }}
-.step b {{ display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%;
-           background: {LINE}; color: {INK}; font-size: .75rem; }}
-.step.on {{ color: {INK}; background: {CARD}; border-color: {SAGE}; font-weight: 600; }}
-.step.on b, .step.done b {{ background: {SAGE}; color: #fff; }}
+/* step indicator (on the dark band) */
+.steps {{ display: flex; gap: .45rem; flex-wrap: wrap; position: relative; z-index: 1; }}
+.step {{ display: flex; align-items: center; gap: .45rem; padding: .3rem .75rem; border-radius: 999px;
+         font-size: .82rem; color: #CFDAD3; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }}
+.step b {{ display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%;
+           background: rgba(255,255,255,.18); color: #fff; font-size: .72rem; }}
+.step.on {{ color: {FOREST}; background: #FBF7F0; font-weight: 600; }}
+.step.on b {{ background: {CLAY}; }}
+.step.done b {{ background: {SAGE}; }}
 
-/* ---------- cards (questionnaire panel, metro cards, map) ---------- */
-[class*="st-key-card"], .st-key-panel, .st-key-mapbox {{
-  background: {CARD}; border: 1px solid {LINE} !important; border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(47,45,42,.04), 0 6px 18px rgba(47,45,42,.05); padding: 1.2rem 1.4rem;
+/* ---------- panels and cards ---------- */
+.st-key-panel, .st-key-mapcol, [class*="st-key-card"] {{
+  background: {CARD}; border: 1px solid {LINE}; border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(47,45,42,.04), 0 4px 14px rgba(47,45,42,.05);
 }}
-[class*="st-key-card"] h3 {{ font-size: 1.35rem; }}
+.st-key-panel {{ padding: 1.2rem 1.4rem; }}
+[class*="st-key-card"] {{ padding: .85rem 1rem .8rem; margin-bottom: .55rem; transition: border-color .15s, box-shadow .15s; gap: .5rem; }}
+[class*="st-key-card"]:hover {{ border-color: #CBBFAD; box-shadow: 0 6px 20px rgba(47,45,42,.08); }}
+[class*="st-key-card_sel"] {{ border: 1.5px solid {SAGE}; box-shadow: 0 0 0 3px rgba(79,111,98,.12), 0 6px 20px rgba(47,45,42,.07); }}
 
-/* metric tiles inside cards */
-[data-testid="stMetric"] {{ background: #F8F4EE; border: 1px solid #EAE2D5; border-radius: 10px;
-                            padding: .65rem .85rem; }}
-[data-testid="stMetricLabel"] p {{ font-size: .78rem; color: {MUTED}; text-transform: uppercase;
-                                   letter-spacing: .05em; }}
+/* sticky map panel: stays on screen while the list scrolls */
+[data-testid="stColumn"]:has(.st-key-mapcol) {{ position: sticky; top: 3.4rem; align-self: flex-start; }}
+.st-key-mapcol {{ padding: .8rem .9rem 1rem; }}
+.map-cap {{ display: flex; align-items: center; gap: .5rem; margin-top: .45rem; flex-wrap: wrap; }}
+.map-cap b {{ font-size: .95rem; color: {INK}; }}
+.map-cap .pill {{ background: {CLAY_SOFT}; color: #7A4630; border-radius: 999px; padding: .1rem .55rem; font-size: .78rem; font-weight: 600; }}
+.map-cap small {{ width: 100%; color: {MUTED}; font-size: .76rem; }}
 
-/* reason chips */
-.chips {{ display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .2rem; }}
-.chip {{ background: {SAGE_SOFT}; color: #34503F; border-radius: 999px; padding: .28rem .75rem;
-         font-size: .83rem; }}
+/* ---------- compact card summary ---------- */
+.cs {{ display: grid; grid-template-columns: 2.1rem 1fr auto; gap: .8rem; align-items: start; margin-bottom: 1.1rem; }}
+.cs-rank {{ width: 2.1rem; height: 2.1rem; border-radius: 10px; background: {FOREST}; color: #FBF7F0;
+            display: grid; place-items: center; font-weight: 700; font-size: .95rem; }}
+[class*="st-key-card_sel"] .cs-rank {{ background: {CLAY}; }}
+.cs-title {{ font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.08rem; color: {INK}; line-height: 1.2; }}
+.cs-title .star {{ color: {GOLD}; margin-left: .3rem; }}
+.cs-sub {{ display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; color: {MUTED}; font-size: .8rem; margin-top: .2rem; }}
+.cs-sub .fd {{ display: inline-flex; align-items: center; gap: .3rem; }}
+.cs-sub .fd i {{ width: .55rem; height: .55rem; border-radius: 50%; display: inline-block; }}
+.cs-stats {{ display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; margin-top: .55rem; }}
+.cs-stats small {{ display: block; color: {MUTED}; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; }}
+.cs-stats b {{ font-size: 1rem; color: {INK}; font-weight: 600; }}
+.cs-bars {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem .9rem; margin-top: .6rem; }}
+.mb small {{ display: flex; justify-content: space-between; color: {MUTED}; font-size: .74rem; }}
+.mb small b {{ color: {INK}; font-weight: 600; }}
+.mb .bar {{ height: 5px; margin-top: .2rem; }}
+.ring {{ --p: 50; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
+         background: conic-gradient({SAGE} calc(var(--p) * 1%), #E7DFD2 0); }}
+.ring > div {{ width: 2.85rem; height: 2.85rem; border-radius: 50%; background: {CARD}; display: grid;
+               place-items: center; text-align: center; line-height: 1; }}
+.ring b {{ font-size: 1.05rem; color: {FOREST}; }}
+.ring small {{ display: block; font-size: .56rem; color: {MUTED}; text-transform: uppercase; letter-spacing: .05em; margin-top: .1rem; }}
+
+/* metric tiles (card details) */
+[data-testid="stMetric"] {{ background: #F8F4EE; border: 1px solid #ECE4D7; border-top: 3px solid {SAGE};
+                            border-radius: 10px; padding: .5rem .75rem; }}
+[data-testid="stMetricLabel"] p {{ font-size: .7rem; color: {MUTED}; text-transform: uppercase; letter-spacing: .05em; }}
+[data-testid="stMetricValue"] {{ font-size: 1.2rem !important; }}
+
+/* buttons */
+.stButton button {{ border-radius: 8px; font-size: .84rem; min-height: 2.1rem; padding: .2rem .7rem; }}
+.stButton button[kind="secondary"] {{ background: #F6F1E8; border-color: {LINE}; }}
+.stButton button[kind="secondary"]:hover {{ border-color: {SAGE}; color: {SAGE}; background: {SAGE_SOFT}; }}
+
+/* tabs */
+[data-testid="stTabs"] [role="tablist"] {{ gap: .3rem; }}
+[data-testid="stTabs"] button[role="tab"] {{ padding: .25rem .8rem; border-radius: 8px 8px 0 0; }}
+[data-testid="stTabs"] button[role="tab"] p {{ font-weight: 600; font-size: .86rem; }}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{ background: {SAGE_SOFT}; }}
+
+/* ---------- chips ---------- */
+.chips {{ display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .2rem; position: relative; z-index: 1; }}
+.chip {{ background: {SAGE_SOFT}; color: #34503F; border-radius: 999px; padding: .22rem .7rem; font-size: .8rem; }}
 .chip.warn {{ background: {CLAY_SOFT}; color: #7A4630; }}
 .chip.plain {{ background: #F1ECE3; color: {INK}; }}
 
-/* callout for compare summary */
+/* compare summary */
 .callout {{ background: {CARD}; border: 1px solid {LINE}; border-left: 4px solid {CLAY};
-            border-radius: 10px; padding: .9rem 1.1rem; margin-bottom: 1rem; }}
-.callout p {{ margin: .25rem 0; }}
+            border-radius: 10px; padding: .8rem 1rem; margin-bottom: .9rem; font-size: .92rem; }}
+.callout p {{ margin: .2rem 0; }}
 
 /* ---------- sidebar ---------- */
-[data-testid="stSidebar"] h2 {{ font-size: 1.05rem; margin-top: .4rem; }}
+[data-testid="stSidebar"] h2 {{ font-size: 1rem; margin-top: .3rem; color: {FOREST}; }}
 [data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: {CARD}; border-radius: 10px; }}
 
-/* ---------- tabs ---------- */
-[data-testid="stTabs"] button[role="tab"] p {{ font-weight: 600; }}
-
-/* ---------- list rows: neighborhoods (ZIPs) and offices ---------- */
-.rows {{ display: flex; flex-direction: column; gap: .55rem; margin-top: .4rem; }}
-.row {{ display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .9rem; align-items: start;
-        background: #FBF8F3; border: 1px solid #EAE2D5; border-radius: 12px; padding: .8rem 1rem; }}
-.rank {{ width: 2rem; height: 2rem; border-radius: 50%; background: {SAGE_SOFT}; color: #34503F;
-         display: grid; place-items: center; font-weight: 600; font-size: .9rem; }}
-.row-title {{ font-weight: 600; font-size: 1rem; color: {INK}; }}
-.row-title a {{ font-weight: 500; font-size: .8rem; color: {SAGE}; margin-left: .5rem; text-decoration: none; }}
-.row-facts {{ color: {MUTED}; font-size: .86rem; margin-top: .15rem; line-height: 1.45; }}
+/* ---------- list rows: neighborhoods (ZIPs) ---------- */
+.rows {{ display: flex; flex-direction: column; gap: .45rem; margin-top: .3rem; }}
+.row {{ display: grid; grid-template-columns: 2rem 1fr auto; gap: .8rem; align-items: start;
+        background: #FBF8F3; border: 1px solid #EAE2D5; border-radius: 10px; padding: .65rem .85rem; }}
+.rank {{ width: 1.8rem; height: 1.8rem; border-radius: 50%; background: {SAGE_SOFT}; color: #34503F;
+         display: grid; place-items: center; font-weight: 600; font-size: .82rem; }}
+.row-title {{ font-weight: 600; font-size: .93rem; color: {INK}; }}
+.row-title a {{ font-weight: 500; font-size: .78rem; color: {SAGE}; margin-left: .5rem; text-decoration: none; }}
+.row-facts {{ color: {MUTED}; font-size: .82rem; margin-top: .1rem; line-height: 1.45; }}
 .row-facts span + span::before {{ content: "·"; margin: 0 .45rem; color: #B9AE9E; }}
-.row .chips {{ margin: .45rem 0 0; }}
-.row .chip {{ font-size: .78rem; padding: .2rem .6rem; }}
-.fit {{ text-align: center; min-width: 3.4rem; }}
-.fit b {{ display: block; font-size: 1.35rem; color: {SAGE}; line-height: 1.1; }}
-.fit small {{ color: {MUTED}; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }}
-.dot {{ width: .8rem; height: .8rem; border-radius: 50%; margin: .4rem auto 0; }}
-.section-label {{ font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
-                  color: {MUTED}; margin: 1.1rem 0 .1rem; }}
+.row .chips {{ margin: .35rem 0 0; }}
+.row .chip {{ font-size: .74rem; padding: .16rem .55rem; }}
+.fit {{ text-align: center; min-width: 3rem; }}
+.fit b {{ display: block; font-size: 1.2rem; color: {SAGE}; line-height: 1.1; }}
+.fit small {{ color: {MUTED}; font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; }}
 
 /* ---------- offices (one line each) ---------- */
-.office {{ display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; padding: .55rem .2rem;
-           border-bottom: 1px solid #EFE8DC; font-size: .95rem; }}
+.office {{ display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; padding: .5rem .2rem;
+           border-bottom: 1px solid #EFE8DC; font-size: .9rem; }}
 .office:last-child {{ border-bottom: 0; }}
-.office .dot {{ width: .7rem; height: .7rem; border-radius: 50%; margin: 0; flex: none; }}
-.office .addr {{ color: {MUTED}; font-size: .88rem; }}
-.office .chip {{ margin-left: auto; font-size: .8rem; }}
+.office .dot {{ width: .65rem; height: .65rem; border-radius: 50%; flex: none; }}
+.office .addr {{ color: {MUTED}; font-size: .84rem; }}
+.office .chip {{ margin-left: auto; font-size: .76rem; }}
 
 /* ---------- priority factors ---------- */
-.factors {{ border: 1px solid #EAE2D5; border-radius: 12px; overflow: hidden; margin-top: .5rem; }}
-.factor {{ display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(170px, 1.2fr) 1.3fr; gap: 1rem;
-           align-items: center; padding: .7rem 1rem; background: #FBF8F3; border-bottom: 1px solid #EFE8DC; }}
+.factors {{ border: 1px solid #EAE2D5; border-radius: 12px; overflow: hidden; margin-top: .3rem; }}
+.factor {{ display: grid; grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.25fr) 1.2fr; gap: .9rem;
+           align-items: center; padding: .6rem .9rem; background: #FBF8F3; border-bottom: 1px solid #EFE8DC; }}
 .factor:last-child {{ border-bottom: 0; }}
-.f-name {{ font-weight: 600; font-size: .98rem; color: {INK}; }}
-.f-dots {{ display: flex; gap: 3px; margin-top: .3rem; }}
-.f-dots i {{ width: 8px; height: 8px; border-radius: 50%; background: #E3DACB; }}
+.f-name {{ font-weight: 600; font-size: .9rem; color: {INK}; }}
+.f-dots {{ display: flex; gap: 3px; margin-top: .25rem; }}
+.f-dots i {{ width: 7px; height: 7px; border-radius: 50%; background: #E3DACB; }}
 .f-dots i.on {{ background: {SAGE}; }}
-.f-value {{ font-size: .98rem; color: {INK}; }}
-.bar {{ height: 8px; border-radius: 999px; background: #ECE5D9; overflow: hidden; }}
+.f-value {{ font-size: .9rem; color: {INK}; }}
+.bar {{ height: 7px; border-radius: 999px; background: #ECE5D9; overflow: hidden; }}
 .bar > div {{ height: 100%; border-radius: 999px; }}
 .bar .good {{ background: #6F9681; }} .bar .mid {{ background: #C2A46B; }} .bar .low {{ background: {CLAY}; }}
-.f-verdict {{ font-size: .82rem; color: {MUTED}; margin-top: .3rem; }}
-@media (max-width: 760px) {{ .factor {{ grid-template-columns: 1fr; gap: .35rem; }} }}
+.f-verdict {{ font-size: .78rem; color: {MUTED}; margin-top: .25rem; }}
+@media (max-width: 900px) {{ .factor {{ grid-template-columns: 1fr; gap: .3rem; }} }}
 
-.footer {{ color: {MUTED}; font-size: .78rem; border-top: 1px solid {LINE}; padding-top: .8rem; margin-top: 1rem; }}
+.footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
 """
 
@@ -121,8 +178,22 @@ def inject() -> None:
     st.html(CSS)
 
 
+def _md(markup: str) -> None:
+    st.markdown(markup, unsafe_allow_html=True)
+
+
 def eyebrow(text: str) -> None:
-    st.markdown(f'<div class="eyebrow">{html.escape(text)}</div>', unsafe_allow_html=True)
+    _md(f'<div class="eyebrow">{html.escape(text)}</div>')
+
+
+def hero_sub(text: str) -> None:
+    _md(f'<div class="hero-sub">{html.escape(text)}</div>')
+
+
+def topbar(title: str, chip_items: list[str]) -> None:
+    chips_html = "".join(f'<span class="chip">{html.escape(c)}</span>' for c in chip_items)
+    _md(f'<div class="topbar"><div class="eyebrow">McCombs MPA · Career match</div>'
+        f'<h1>{html.escape(title)}</h1><div class="chips">{chips_html}</div></div>')
 
 
 def steps(current: int, names: dict[int, str]) -> None:
@@ -130,7 +201,7 @@ def steps(current: int, names: dict[int, str]) -> None:
     for n, name in names.items():
         cls = "on" if n == current else ("done" if n < current else "")
         parts.append(f'<div class="step {cls}"><b>{"✓" if n < current else n}</b>{html.escape(name)}</div>')
-    st.markdown(f'<div class="steps">{"".join(parts)}</div>', unsafe_allow_html=True)
+    _md(f'<div class="steps">{"".join(parts)}</div>')
 
 
 def tone(reason: str) -> str:
@@ -143,25 +214,50 @@ def chips(items: list[str], kind: str | None = None) -> None:
     if items:
         body = "".join(f'<span class="chip {tone(i) if kind is None else kind}">{html.escape(i)}</span>'
                        for i in items)
-        st.markdown(f'<div class="chips">{body}</div>', unsafe_allow_html=True)
+        _md(f'<div class="chips">{body}</div>')
+
+
+def _bar(pct: int | None) -> str:
+    if pct is None:
+        return '<div class="bar"></div>'
+    cls = "good" if pct >= 67 else ("mid" if pct >= 34 else "low")
+    return f'<div class="bar"><div class="{cls}" style="width:{max(pct, 3)}%"></div></div>'
+
+
+def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
+                 stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool) -> None:
+    """The always-visible part of a metro card: rank, name, offices, 3 numbers, top-3 priority bars, match ring."""
+    firm_html = "".join(f'<span class="fd"><i style="background:{FIRM_DOT.get(f, MUTED)}"></i>{html.escape(f)}</span>'
+                        for f in firms) or "No matching offices"
+    stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
+                        for k, v, t in stats)
+    bar_html = "".join(f'<div class="mb"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
+                       f'{_bar(p)}</div>' for k, p in bars)
+    _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
+        f'<div class="cs-title">{html.escape(name)}{"<span class=star>★</span>" if saved else ""}</div>'
+        f'<div class="cs-sub">{firm_html}<span>· {html.escape(line)}</span></div>'
+        f'<div class="cs-stats">{stat_html}</div>'
+        + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
+           if bars else "")
+        + f'</div><div class="ring" style="--p:{score}" title="Match score: how well this city fits your priorities, compared with all Big 4 metros (0–100)"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
+
+
+def map_caption(title: str, pill: str, note: str) -> None:
+    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="pill">{html.escape(pill)}</span>'
+        f'<small>{html.escape(note)}</small></div>')
 
 
 def callout(lines: list[str]) -> None:
     """Lines may contain **bold** markdown; rendered inside a styled box."""
-    with st.container(key="callout_box"):
-        st.markdown('<div class="callout">' + "".join(
-            f"<p>{_bold(html.escape(line))}</p>" for line in lines) + "</div>", unsafe_allow_html=True)
-
-
-FIRM_DOT = {"Deloitte": "#7FA35A", "PwC": "#C0643F", "EY": "#C9A93E", "KPMG": "#4C6A93"}
+    _md('<div class="callout">' + "".join(f"<p>{_bold(html.escape(line))}</p>" for line in lines) + "</div>")
 
 
 def label(text: str) -> None:
-    st.markdown(f'<div class="section-label">{html.escape(text)}</div>', unsafe_allow_html=True)
+    _md(f'<div class="eyebrow" style="color:{MUTED};margin:.6rem 0 .1rem">{html.escape(text)}</div>')
 
 
 def rows(items: list[str]) -> None:
-    st.markdown('<div class="rows">' + "".join(items) + "</div>", unsafe_allow_html=True)
+    _md('<div class="rows">' + "".join(items) + "</div>")
 
 
 def _facts(facts: list[str]) -> str:
@@ -195,12 +291,11 @@ def factor_row(name: str, weight: int, value: str, pct: int | None, verdict: str
     """One priority: name + importance dots | this metro's value | bar vs all Big 4 metros."""
     dots = "".join(f'<i class="{"on" if i < weight else ""}"></i>' for i in range(5))
     if pct is None:
-        bar, verdict = ("" if verdict else '<div class="bar empty"></div>'), verdict or "Not enough data to rank"
+        bar, verdict = ("" if verdict else _bar(None)), verdict or "Not enough data to rank"
     else:
-        tone_cls = "good" if pct >= 67 else ("mid" if pct >= 34 else "low")
         verdict = ("Best of all Big 4 metros" if pct == 100 else "Lowest of all Big 4 metros" if pct == 0
                    else f"Better than {pct}% of Big 4 metros")
-        bar = f'<div class="bar"><div class="{tone_cls}" style="width:{max(pct, 3)}%"></div></div>'
+        bar = _bar(pct)
     return (f'<div class="factor"><div><div class="f-name">{html.escape(name)}</div>'
             f'<div class="f-dots" title="Your priority: {weight} of 5">{dots}</div></div>'
             f'<div class="f-value">{html.escape(value)}</div>'
@@ -208,11 +303,11 @@ def factor_row(name: str, weight: int, value: str, pct: int | None, verdict: str
 
 
 def factor_list(items: list[str]) -> None:
-    st.markdown('<div class="factors">' + "".join(items) + "</div>", unsafe_allow_html=True)
+    _md('<div class="factors">' + "".join(items) + "</div>")
 
 
 def footer(text: str) -> None:
-    st.markdown(f'<div class="footer">{html.escape(text)}</div>', unsafe_allow_html=True)
+    _md(f'<div class="footer">{html.escape(text)}</div>')
 
 
 def _bold(s: str) -> str:

@@ -11,7 +11,7 @@ showWidgetBorder = true
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
 headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap, sans-serif"
 headingFontWeights = [700, 700, 600, 600, 600, 600]
-baseFontSize = 15
+baseFontSize = 14
 baseRadius = "10px"
 buttonRadius = "8px"
 metricValueFontSize = "1.5rem"
