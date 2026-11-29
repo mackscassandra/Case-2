@@ -1,12 +1,13 @@
-# App theme: warm neutral background, muted sage for actions, terracotta as a quiet accent.
+# App theme from the team's palette: Palladian / Oatmeal neutrals, Blue Fantastic + Abyssal navy for structure,
+# Burning Flame orange for highlights, Truffle rust for warnings.
 [theme]
 base = "light"
-primaryColor = "#4F6F62"              # sage: buttons, sliders, selected states
-backgroundColor = "#F5F2EC"           # warm off-white page
-secondaryBackgroundColor = "#ECE6DB"  # sand: inputs, sidebar
-textColor = "#2F2D2A"
-linkColor = "#4F6F62"
-borderColor = "#DDD4C6"
+primaryColor = "#2C3B4D"              # Blue Fantastic: buttons, sliders, selected states
+backgroundColor = "#EEE9DF"           # Palladian page
+secondaryBackgroundColor = "#E4DED2"  # inputs
+textColor = "#1B2632"                 # Abyssal Anchorfish Blue
+linkColor = "#A35139"
+borderColor = "#C9C1B1"               # Oatmeal
 showWidgetBorder = true
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
 headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap, sans-serif"
@@ -16,14 +17,17 @@ baseRadius = "10px"
 buttonRadius = "8px"
 metricValueFontSize = "1.5rem"
 metricValueFontWeight = 600
-dataframeHeaderBackgroundColor = "#EFE9DF"
-redColor = "#B5543F"
-orangeColor = "#B5704F"
-yellowColor = "#B8924A"
-greenColor = "#5E8A6E"
-blueColor = "#4F6F8A"
+dataframeHeaderBackgroundColor = "#E4DED2"
+redColor = "#A35139"
+orangeColor = "#E08A3C"
+yellowColor = "#FFB162"
+blueColor = "#2C3B4D"
+greenColor = "#4F7A68"
 
+# Dark navy sidebar so "your answers" reads as the app's control panel.
 [theme.sidebar]
-backgroundColor = "#EDE7DC"
-secondaryBackgroundColor = "#F7F3EC"
-borderColor = "#DDD4C6"
+backgroundColor = "#1B2632"
+secondaryBackgroundColor = "#2C3B4D"
+textColor = "#EEE9DF"
+borderColor = "#3B4B5F"
+primaryColor = "#C8693F"
