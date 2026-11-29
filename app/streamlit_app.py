@@ -18,13 +18,29 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.demo_data import demo_tables  # noqa: E402
-from app import style  # noqa: E402
-from app.map_labels import office_tips, zip_tips  # noqa: E402
-from recommender import UserInputs, load_tables, recommend  # noqa: E402
-from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
-from recommender.criteria import available_categories, load_criteria  # noqa: E402
-from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
+# Live preview pulls new code while the app runs. If a rerun lands mid-update (a file half written),
+# wait a moment and rerun instead of showing an error. Gives up after 3 tries so real bugs still surface.
+try:
+    from app.demo_data import demo_tables  # noqa: E402
+    from app import style  # noqa: E402
+    from app.map_labels import office_tips, zip_tips  # noqa: E402
+    from recommender import UserInputs, load_tables, recommend  # noqa: E402
+    from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
+    from recommender.criteria import available_categories, load_criteria  # noqa: E402
+    from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
+    st.session_state["_import_retries"] = 0
+except (ImportError, SyntaxError):
+    import importlib
+    import time
+    tries = st.session_state.get("_import_retries", 0)
+    if tries >= 3:
+        raise
+    st.session_state["_import_retries"] = tries + 1
+    for mod in [m for m in sys.modules if m == "app" or m.startswith(("app.", "recommender"))]:
+        sys.modules.pop(mod, None)
+    importlib.invalidate_caches()
+    time.sleep(1.5)
+    st.rerun()
 
 st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="🗺️", layout="wide")
 style.inject()
@@ -226,8 +242,8 @@ def results_map(results: list[dict]):
         pins.append({"code": code, "rank": str(rank), "lat": lat, "lon": lon,
                      "tip_title": f"#{rank} {r['metro']['cbsa_name']}",
                      "tip_detail": f"match {r['metro']['score']:.0f}/100" + (" · saved" if code in ss["saved"] else ""),
-                     "fill": [181, 112, 79] if code == sel else [79, 111, 98],
-                     "line": [201, 160, 62] if code in ss["saved"] else [255, 253, 249],
+                     "fill": [163, 81, 57] if code == sel else [44, 59, 77],
+                     "line": [255, 177, 98] if code in ss["saved"] else [251, 248, 242],
                      "r": 15 if code == sel else 11})
     pins = pd.DataFrame(pins)
     layers = []
@@ -236,16 +252,18 @@ def results_map(results: list[dict]):
         r = next(r for r in results if r["metro"]["cbsa_code"] == sel)
         if len(r["zips"]):
             zp = zip_tips(r["zips"].assign(metro=r["metro"]["cbsa_name"]))
-            layers.append(pdk.Layer("ScatterplotLayer", zp, get_position="[lon, lat]", get_fill_color=[181, 112, 79, 70],
-                                    get_line_color=[181, 112, 79], stroked=True, line_width_min_pixels=1.5,
+            layers.append(pdk.Layer("ScatterplotLayer", zp, get_position="[lon, lat]", get_fill_color=[255, 177, 98, 80],
+                                    get_line_color=[224, 138, 60], stroked=True, line_width_min_pixels=1.5,
                                     get_radius=900, radius_min_pixels=5, pickable=True))
         off = office_tips(r["offices"].dropna(subset=["lat", "lon"]).copy())
         off["color"] = off["firm"].map(FIRM_COLORS)
         layers.append(pdk.Layer("ScatterplotLayer", off, get_position="[lon, lat]", get_fill_color="color",
                                 get_line_color=[47, 45, 42], stroked=True, line_width_min_pixels=1.5,
                                 get_radius=400, radius_min_pixels=7, pickable=True))
-        lat, lon = pins.loc[pins["code"] == sel, ["lat", "lon"]].iloc[0]
-        view = pdk.ViewState(latitude=lat, longitude=lon, zoom=9.2)
+        # fit the view to this city's offices + suggested ZIPs, never closer than a whole-metro view
+        pts = pd.concat([r["offices"][["lat", "lon"]], r["zips"][["lat", "lon"]] if len(r["zips"]) else None]).dropna()
+        view = pdk.data_utils.compute_view(pts[["lon", "lat"]], view_proportion=1)
+        view.zoom = max(6.5, min(view.zoom - 1.2, 9.0))
     else:
         view = pdk.ViewState(latitude=38.5, longitude=-96.0, zoom=2.9)
     pin_layer = pins if not zoomed else pins[pins["code"] != sel]
@@ -254,11 +272,6 @@ def results_map(results: list[dict]):
                          get_radius="r", pickable=True),
                pdk.Layer("TextLayer", pin_layer, get_position="[lon, lat]", get_text="rank", get_size=12,
                          get_color=[255, 255, 255], font_weight=700)]
-    if zoomed:   # the selected city's own pin, drawn on top
-        me = pins[pins["code"] == sel]
-        layers += [pdk.Layer("ScatterplotLayer", me, get_position="[lon, lat]", get_fill_color=[181, 112, 79, 40],
-                             get_line_color=[181, 112, 79], stroked=True, line_width_min_pixels=2,
-                             radius_units="pixels", get_radius=60)]
     st.pydeck_chart(pdk.Deck(layers=layers, map_style="light", initial_view_state=view,
                              tooltip={"text": "{tip_title}\n{tip_detail}"}), height=340)
 
@@ -274,8 +287,8 @@ def map_panel(results: list[dict]):
             rank, m = names[sel]
             style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match",
                               "Big dots: offices (Deloitte green, PwC red, EY yellow, KPMG blue) · "
-                              "rings: suggested neighborhoods" if ss.get("map_view") == "This city" else
-                              "Numbered pins: your matches · terracotta: selected · gold ring: saved")
+                              "orange rings: suggested neighborhoods" if ss.get("map_view") == "This city" else
+                              "Numbered pins: your matches · rust: selected · orange ring: saved", score=m["score"])
 
 
 def metro_card(rank: int, r: dict, line: str):
@@ -380,28 +393,54 @@ def offices_table(offs: pd.DataFrame, line: str):
     style.rows(rows)
 
 
+HOOD_TILE = {   # category -> (Material icon, label, value formatter for a ZIP row)
+    "housing": ("home", "typical rent", lambda z: "n/a" if pd.isna(z.get("rent_est")) else
+                f"{money(z['rent_est'])}/mo" + ("*" if z.get("rent_source") not in (None, "zillow") else "")),
+    "commute": ("commute", "to the office", lambda z: f"{z['miles_to_office']:.1f} mi"),
+    "walkability": ("directions_walk", "walkability (of 20)",
+                    lambda z: "n/a" if pd.isna(z.get("walk_index")) else f"{z['walk_index']:.1f}"),
+    "fitness_outdoors": ("park", "parks & gyms", lambda z: f"{int((z.get('n_park') or 0) + (z.get('n_gym') or 0))}"),
+    "food_coffee": ("local_cafe", "cafés & restaurants",
+                    lambda z: f"{int((z.get('n_cafe') or 0) + (z.get('n_restaurant') or 0))}"),
+    "nightlife": ("nightlife", "bars", lambda z: f"{int(z.get('n_bar') or 0)}"),
+    "young_professionals": ("groups", "aged 22–34", lambda z: pct_text(z.get("pct_age_22_34"))),
+    "family": ("family_restroom", "households with kids", lambda z: pct_text(z.get("pct_hh_with_kids"))),
+}
+
+
+def pct_text(v) -> str:
+    if v is None or pd.isna(v):
+        return "n/a"
+    return f"{v * 100:.0f}%" if v <= 1 else f"{v:.0f}%"
+
+
 def hoods_table(offs: pd.DataFrame, zips: pd.DataFrame):
     office = f"{offs.iloc[0]['firm']} {offs.iloc[0]['office_name']}" if len(offs) else "the office"
     if not len(zips):
         st.caption(f"No ZIP codes near {office} fit your rent and distance limits. Loosen them in the sidebar.")
         return
     ranked = any(A["weights"].get(k) for k in hood_cats)
-    st.caption(f"Neighborhoods to live in, shown by ZIP code, within {A['max_miles']} miles of {office}. "
-               + ("Ranked by your neighborhood priorities; the fit score (0\u2013100) compares each ZIP with the "
-                  "other ZIPs near this office." if ranked else
-                  "Set a neighborhood priority in the sidebar to rank them; right now they're in no particular order."))
-    rows = []
+    st.caption(f"Areas to live within {A['max_miles']} miles of {office}, by ZIP code. "
+               + ("Ranked by your neighborhood priorities." if ranked else
+                  "Set a neighborhood priority in the sidebar to rank them."))
+    style.zip_legend()
+    w = A["weights"]
+    cats = ["housing", "commute", "walkability"] + sorted(
+        [k for k in HOOD_TILE if k not in ("housing", "commute", "walkability") and w.get(k)], key=lambda k: -w[k])
+    cards = []
     for i, (_, z) in enumerate(zips.iterrows(), 1):
-        rent = z.get("rent_est")
-        rent_txt = "Rent n/a" if pd.isna(rent) else f"Typical rent {money(rent)}/mo"
-        if pd.notna(rent) and z.get("rent_source") not in (None, "zillow"):
-            rent_txt += " (estimated)"
-        walk = z.get("walk_index")
-        facts = [rent_txt, f"{z['miles_to_office']:.1f} mi to the office",
-                 "Walkability n/a" if pd.isna(walk) else f"Walkability {walk:.1f} of 20"]
-        rows.append(style.zip_row(i, z["zcta"], facts, list(z["reasons"] or [])[:3],
-                                  round(z["score"]) if ranked else None))
-    style.rows(rows)
+        tiles = []
+        for cat in cats:
+            if cat not in hood_cats and cat not in ("commute",):
+                continue
+            icon, lbl, fmt = HOOD_TILE[cat]
+            sc = z.get(f"cat_{cat}")
+            state = "mid" if sc is None or pd.isna(sc) else ("good" if sc >= 67 else "bad" if sc <= 33 else "mid")
+            tiles.append((icon, fmt(z), lbl, state))
+        cards.append(style.zip_card(i, z["zcta"], tiles, round(z["score"]) if ranked else None))
+    style.rows(cards)
+    if (zips.get("rent_source") is not None) and (zips["rent_source"] != "zillow").any():
+        st.caption("* Rent estimated from Census data where Zillow has no reading.")
 
 
 def compare_view(inputs: UserInputs):

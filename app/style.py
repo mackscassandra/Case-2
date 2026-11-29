@@ -11,20 +11,38 @@ import re
 
 import streamlit as st
 
-# Palette: deep forest + sage for structure, terracotta for emphasis, warm sand neutrals.
-FOREST, FOREST_2 = "#2C4A3F", "#3F6355"
-SAGE, SAGE_SOFT = "#4F6F62", "#E2ECE5"
-CLAY, CLAY_SOFT = "#B5704F", "#F4E3D8"
-GOLD = "#C9A03E"
-INK, MUTED, LINE, CARD, PAGE = "#2F2D2A", "#736B60", "#E2D9CB", "#FFFDF9", "#F2EFE8"
+# Palette (team board): navy for structure, Burning Flame orange for highlights, rust for weak stats.
+NAVY_DK, NAVY = "#1B2632", "#2C3B4D"          # Abyssal Anchorfish Blue, Blue Fantastic
+NAVY_SOFT = "#DDE4EC"
+# Score colors (natural green / ochre yellow / brick red): used ONLY for scores and good/bad stats.
+GOOD, GOOD_SOFT, GOOD_TXT = "#4E8A57", "#DFEDDD", "#2E6A3A"
+MID, MID_SOFT, MID_TXT = "#C99A2E", "#F6EBCB", "#7A5A12"
+BAD, BAD_SOFT = "#B4473A", "#F6E0DB"
+
+
+def tone_of(pct, good: float = 67, bad: float = 34) -> str:
+    """good | mid | bad for a 0-100 number. Percentile bars use 67/34; match and fit scores use 70/50."""
+    if pct is None:
+        return "mid"
+    return "good" if pct >= good else ("bad" if pct < bad else "mid")
+
+
+def score_tone(score) -> str:
+    return tone_of(score, 70, 50)
+RUST, RUST_SOFT = "#A35139", "#F3DED6"       # Truffle Trouble: weak stats
+FLAME = "#FFB162"                              # Burning Flame: highlights, selection
+INK, MUTED, LINE, CARD, PAGE = "#1B2632", "#5F6670", "#D6CEBF", "#FBF8F2", "#EEE9DF"   # Palladian / Oatmeal neutrals
 FIRM_DOT = {"Deloitte": "#7FA35A", "PwC": "#C0643F", "EY": "#C9A93E", "KPMG": "#4C6A93"}
 
 CSS = f"""
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap");
+html, body, .stApp, .stApp p, .stApp label, .stApp input, .stApp button, .stApp textarea {{ font-family: "Inter", "Helvetica Neue", Arial, sans-serif; }}
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .cs-title {{ font-family: "Plus Jakarta Sans", "Inter", "Helvetica Neue", Arial, sans-serif !important; font-weight: 700; }}
 /* ---------- page + scale ---------- */
 .stApp {{ background:
-    radial-gradient(1200px 420px at 85% -120px, rgba(181,112,79,.10), transparent 60%),
-    radial-gradient(900px 380px at -10% -80px, rgba(79,111,98,.12), transparent 60%), {PAGE}; }}
+    radial-gradient(1200px 420px at 85% -120px, rgba(255,177,98,.14), transparent 60%),
+    radial-gradient(900px 380px at -10% -80px, rgba(255,177,98,.35), transparent 60%), {PAGE}; }}
 .block-container {{ padding-top: 3.2rem; padding-bottom: 2rem; max-width: 1320px; }}
 header[data-testid="stHeader"] {{ background: transparent; }}
 [data-testid="stCaptionContainer"], .stCaption {{ color: {MUTED}; }}
@@ -33,27 +51,27 @@ h3 {{ font-size: 1.15rem !important; }}
 
 /* ---------- top band (questionnaire + results) ---------- */
 .st-key-hero, .topbar {{
-  background: linear-gradient(118deg, {FOREST} 0%, {FOREST_2} 62%, #6B5A45 130%);
-  border-radius: 16px; padding: 1.3rem 1.6rem 1.1rem; color: #F6F1E8;
-  box-shadow: 0 10px 30px rgba(44,74,63,.18); position: relative; overflow: hidden; margin-bottom: 1rem;
+  background: linear-gradient(118deg, {NAVY_DK} 0%, {NAVY} 62%, #A35139 135%);
+  border-radius: 16px; padding: 1.3rem 1.6rem 1.1rem; color: #F7F3EB;
+  box-shadow: 0 10px 30px rgba(27,38,50,.25); position: relative; overflow: hidden; margin-bottom: 1rem;
 }}
 .st-key-hero::after, .topbar::after {{ content: ""; position: absolute; right: -60px; top: -80px; width: 260px;
-  height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(201,160,62,.28), transparent 70%); }}
+  height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,177,98,.40), transparent 70%); }}
 .st-key-hero h1, .topbar h1 {{ color: #FBF7F0 !important; padding: .1rem 0 .2rem; margin: 0; }}
-.eyebrow {{ text-transform: uppercase; letter-spacing: .14em; font-size: .7rem; font-weight: 600; color: #E9B48F; }}
-.hero-sub {{ color: #D9E3DC; font-size: .9rem; margin: .1rem 0 .5rem; }}
+.eyebrow {{ text-transform: uppercase; letter-spacing: .14em; font-size: .7rem; font-weight: 600; color: #FFB162; }}
+.hero-sub {{ color: #D3DAE3; font-size: .9rem; margin: .1rem 0 .5rem; }}
 .topbar .chips {{ margin-top: .5rem; }}
-.topbar .chip {{ background: rgba(255,255,255,.13); color: #F6F1E8; border: 1px solid rgba(255,255,255,.18); }}
+.topbar .chip {{ background: rgba(255,255,255,.13); color: #F7F3EB; border: 1px solid rgba(255,255,255,.18); }}
 
 /* step indicator (on the dark band) */
 .steps {{ display: flex; gap: .45rem; flex-wrap: wrap; position: relative; z-index: 1; }}
 .step {{ display: flex; align-items: center; gap: .45rem; padding: .3rem .75rem; border-radius: 999px;
-         font-size: .82rem; color: #CFDAD3; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }}
+         font-size: .82rem; color: #C9D1DB; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }}
 .step b {{ display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%;
            background: rgba(255,255,255,.18); color: #fff; font-size: .72rem; }}
-.step.on {{ color: {FOREST}; background: #FBF7F0; font-weight: 600; }}
-.step.on b {{ background: {CLAY}; }}
-.step.done b {{ background: {SAGE}; }}
+.step.on {{ color: {NAVY_DK}; background: #FBF7F0; font-weight: 600; }}
+.step.on b {{ background: {FLAME}; color: {NAVY_DK}; }}
+.step.done b {{ background: {NAVY}; }}
 
 /* ---------- panels and cards ---------- */
 .st-key-panel, .st-key-mapcol, [class*="st-key-card"] {{
@@ -62,24 +80,25 @@ h3 {{ font-size: 1.15rem !important; }}
 }}
 .st-key-panel {{ padding: 1.2rem 1.4rem; }}
 [class*="st-key-card"] {{ padding: .85rem 1rem .8rem; margin-bottom: .55rem; transition: border-color .15s, box-shadow .15s; gap: .5rem; }}
-[class*="st-key-card"]:hover {{ border-color: #CBBFAD; box-shadow: 0 6px 20px rgba(47,45,42,.08); }}
-[class*="st-key-card_sel"] {{ border: 1.5px solid {SAGE}; box-shadow: 0 0 0 3px rgba(79,111,98,.12), 0 6px 20px rgba(47,45,42,.07); }}
+[class*="st-key-card"]:hover {{ border-color: #B8AE9B; box-shadow: 0 6px 20px rgba(47,45,42,.08); }}
+[class*="st-key-card_sel"] {{ border: 2px solid {FLAME}; box-shadow: 0 0 0 4px rgba(255,177,98,.25), 0 8px 22px rgba(27,38,50,.10); }}
 
 /* sticky map panel: stays on screen while the list scrolls */
 [data-testid="stColumn"]:has(.st-key-mapcol) {{ position: sticky; top: 3.4rem; align-self: flex-start; }}
 .st-key-mapcol {{ padding: .8rem .9rem 1rem; }}
 .map-cap {{ display: flex; align-items: center; gap: .5rem; margin-top: .45rem; flex-wrap: wrap; }}
 .map-cap b {{ font-size: .95rem; color: {INK}; }}
-.map-cap .pill {{ background: {CLAY_SOFT}; color: #7A4630; border-radius: 999px; padding: .1rem .55rem; font-size: .78rem; font-weight: 600; }}
+.spill {{ border-radius: 999px; padding: .12rem .6rem; font-size: .78rem; font-weight: 700; }}
+.spill.good {{ background: {GOOD}; color: #fff; }} .spill.mid {{ background: {MID}; color: #2B2105; }} .spill.bad {{ background: {BAD}; color: #fff; }}
 .map-cap small {{ width: 100%; color: {MUTED}; font-size: .76rem; }}
 
 /* ---------- compact card summary ---------- */
 .cs {{ display: grid; grid-template-columns: 2.1rem 1fr auto; gap: .8rem; align-items: start; margin-bottom: 1.1rem; }}
-.cs-rank {{ width: 2.1rem; height: 2.1rem; border-radius: 10px; background: {FOREST}; color: #FBF7F0;
+.cs-rank {{ width: 2.1rem; height: 2.1rem; border-radius: 10px; background: {NAVY_DK}; color: #FBF7F0;
             display: grid; place-items: center; font-weight: 700; font-size: .95rem; }}
-[class*="st-key-card_sel"] .cs-rank {{ background: {CLAY}; }}
+[class*="st-key-card_sel"] .cs-rank {{ background: {FLAME}; color: {NAVY_DK}; }}
 .cs-title {{ font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.08rem; color: {INK}; line-height: 1.2; }}
-.cs-title .star {{ color: {GOLD}; margin-left: .3rem; }}
+.cs-title .star {{ color: {FLAME}; margin-left: .3rem; }}
 .cs-sub {{ display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; color: {MUTED}; font-size: .8rem; margin-top: .2rem; }}
 .cs-sub .fd {{ display: inline-flex; align-items: center; gap: .3rem; }}
 .cs-sub .fd i {{ width: .55rem; height: .55rem; border-radius: 50%; display: inline-block; }}
@@ -90,84 +109,141 @@ h3 {{ font-size: 1.15rem !important; }}
 .mb small {{ display: flex; justify-content: space-between; gap: .4rem; white-space: nowrap; color: {MUTED}; font-size: .74rem; }}
 .mb small b {{ color: {INK}; font-weight: 600; }}
 .mb .bar {{ height: 5px; margin-top: .2rem; }}
-.ring {{ --p: 50; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
-         background: conic-gradient({SAGE} calc(var(--p) * 1%), #E7DFD2 0); }}
+.mb.good small b {{ color: {GOOD_TXT}; }} .mb.mid small b {{ color: {MID_TXT}; }}
+.mb.bad small, .mb.bad small b {{ color: {BAD}; font-weight: 700; }}
+.ring {{ --p: 50; --c: {GOOD}; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
+         background: conic-gradient(var(--c) calc(var(--p) * 1%), #E4DED2 0); }}
 .ring > div {{ width: 2.85rem; height: 2.85rem; border-radius: 50%; background: {CARD}; display: grid;
                place-items: center; text-align: center; line-height: 1; }}
-.ring b {{ font-size: 1.05rem; color: {FOREST}; }}
+.ring b {{ font-size: 1.05rem; color: var(--c); }}
 .ring small {{ display: block; font-size: .56rem; color: {MUTED}; text-transform: uppercase; letter-spacing: .05em; margin-top: .1rem; }}
 
 /* metric tiles (card details) */
-[data-testid="stMetric"] {{ background: #F8F4EE; border: 1px solid #ECE4D7; border-top: 3px solid {SAGE};
+[data-testid="stMetric"] {{ background: #F7F3EB; border: 1px solid #E4DCCD; border-top: 3px solid {NAVY};
                             border-radius: 10px; padding: .5rem .75rem; }}
 [data-testid="stMetricLabel"] p {{ font-size: .7rem; color: {MUTED}; text-transform: uppercase; letter-spacing: .05em; }}
 [data-testid="stMetricValue"] {{ font-size: 1.2rem !important; }}
 
 /* buttons */
 .stButton button {{ white-space: nowrap; border-radius: 8px; font-size: .84rem; min-height: 2.1rem; padding: .2rem .7rem; }}
-.stButton button[kind="secondary"] {{ background: #F6F1E8; border-color: {LINE}; }}
-.stButton button[kind="secondary"]:hover {{ border-color: {SAGE}; color: {SAGE}; background: {SAGE_SOFT}; }}
+.stButton button[kind="secondary"] {{ background: #F7F3EB; border-color: {LINE}; }}
+.stButton button[kind="secondary"]:hover {{ border-color: {NAVY}; color: {NAVY}; background: {NAVY_SOFT}; }}
 
 /* tabs */
 [data-testid="stTabs"] [role="tablist"] {{ gap: .3rem; }}
 [data-testid="stTabs"] button[role="tab"] {{ padding: .25rem .8rem; border-radius: 8px 8px 0 0; }}
 [data-testid="stTabs"] button[role="tab"] p {{ font-weight: 600; font-size: .86rem; }}
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{ background: {SAGE_SOFT}; }}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{ background: {NAVY_SOFT}; }}
 
 /* ---------- chips ---------- */
 .chips {{ display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .2rem; position: relative; z-index: 1; }}
-.chip {{ background: {SAGE_SOFT}; color: #34503F; border-radius: 999px; padding: .22rem .7rem; font-size: .8rem; }}
-.chip.warn {{ background: {CLAY_SOFT}; color: #7A4630; }}
-.chip.plain {{ background: #F1ECE3; color: {INK}; }}
+.chip {{ background: {NAVY_SOFT}; color: #2C3B4D; border-radius: 999px; padding: .22rem .7rem; font-size: .8rem; }}
+.chip.warn {{ background: {BAD}; color: #FFF6EE; font-weight: 600; }}
+.chip.warn::before {{ content: "▼ "; font-size: .7em; }}
+.chip.plain {{ background: #E9E3D7; color: {INK}; }}
 
 /* compare summary */
-.callout {{ background: {CARD}; border: 1px solid {LINE}; border-left: 4px solid {CLAY};
+.callout {{ background: {CARD}; border: 1px solid {LINE}; border-left: 4px solid {RUST};
             border-radius: 10px; padding: .8rem 1rem; margin-bottom: .9rem; font-size: .92rem; }}
 .callout p {{ margin: .2rem 0; }}
 
 /* ---------- sidebar ---------- */
-[data-testid="stSidebar"] h2 {{ font-size: 1rem; margin-top: .3rem; color: {FOREST}; }}
-[data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: {CARD}; border-radius: 10px; }}
+[data-testid="stSidebar"] {{ background: linear-gradient(180deg, {NAVY_DK} 0%, #223041 70%, #2C3B4D 100%); }}
+[data-testid="stSidebar"] h2 {{ font-size: 1rem; margin-top: .3rem; color: {FLAME}; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: rgba(255,255,255,.04); border-radius: 10px; }}
+/* force light text in the dark sidebar, independent of the theme file */
+[data-testid="stSidebar"], [data-testid="stSidebar"] p, [data-testid="stSidebar"] label,
+[data-testid="stSidebar"] span, [data-testid="stSidebar"] summary,
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] * {{ color: #F6F2EA; }}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{ color: #C3CCD7; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {{ border-color: #3B4B5F; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary {{ background: rgba(255,255,255,.06); border-radius: 10px; }}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover * {{ color: {FLAME}; }}
+/* inputs inside the sidebar: dark fields, light text */
+[data-testid="stSidebar"] [data-baseweb="select"] > div, [data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="input"] input, [data-testid="stSidebar"] [data-testid="stNumberInputContainer"],
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] input {{ background: #2C3B4D !important; color: #F6F2EA !important;
+  border-color: #46576C !important; }}
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] button {{ background: #34465B !important; color: #F6F2EA !important; }}
+[data-testid="stSidebar"] [data-baseweb="tag"] {{ background: #C8693F !important; }}
+[data-testid="stSidebar"] [data-baseweb="tag"] span {{ color: #FFF8F0 !important; }}
+[data-testid="stSidebar"] svg {{ color: #C3CCD7; }}
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h2 * {{ color: {FLAME} !important; }}
+[data-testid="stSidebar"] [data-testid="stSliderTickBarMin"], [data-testid="stSidebar"] [data-testid="stSliderTickBarMax"],
+[data-testid="stSidebar"] [data-testid="stSliderThumbValue"] {{ color: {FLAME}; }}
+[data-testid="stSidebar"] .stButton button {{ background: transparent; color: #EEE9DF; border-color: #3B4B5F; }}
+[data-testid="stSidebar"] .stButton button:hover {{ border-color: {FLAME}; color: {FLAME}; background: rgba(255,177,98,.08); }}
 
 /* ---------- list rows: neighborhoods (ZIPs) ---------- */
 .rows {{ display: flex; flex-direction: column; gap: .45rem; margin-top: .3rem; }}
 .row {{ display: grid; grid-template-columns: 2rem 1fr auto; gap: .8rem; align-items: start;
-        background: #FBF8F3; border: 1px solid #EAE2D5; border-radius: 10px; padding: .65rem .85rem; }}
-.rank {{ width: 1.8rem; height: 1.8rem; border-radius: 50%; background: {SAGE_SOFT}; color: #34503F;
+        background: #F7F3EB; border: 1px solid #E2DACB; border-radius: 10px; padding: .65rem .85rem; }}
+.rank {{ width: 1.8rem; height: 1.8rem; border-radius: 50%; background: {NAVY_SOFT}; color: #2C3B4D;
          display: grid; place-items: center; font-weight: 600; font-size: .82rem; }}
 .row-title {{ font-weight: 600; font-size: .93rem; color: {INK}; }}
-.row-title a {{ font-weight: 500; font-size: .78rem; color: {SAGE}; margin-left: .5rem; text-decoration: none; }}
+.row-title a {{ font-weight: 500; font-size: .78rem; color: {NAVY}; margin-left: .5rem; text-decoration: none; }}
 .row-facts {{ color: {MUTED}; font-size: .82rem; margin-top: .1rem; line-height: 1.45; }}
-.row-facts span + span::before {{ content: "·"; margin: 0 .45rem; color: #B9AE9E; }}
+.row-facts span + span::before {{ content: "·"; margin: 0 .45rem; color: #B3A88F; }}
 .row .chips {{ margin: .35rem 0 0; }}
 .row .chip {{ font-size: .74rem; padding: .16rem .55rem; }}
 .fit {{ text-align: center; min-width: 3rem; }}
-.fit b {{ display: block; font-size: 1.2rem; color: {SAGE}; line-height: 1.1; }}
+.fit b {{ display: block; font-size: 1.2rem; color: {NAVY}; line-height: 1.1; }}
 .fit small {{ color: {MUTED}; font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; }}
 
 /* ---------- offices (one line each) ---------- */
 .office {{ display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; padding: .5rem .2rem;
-           border-bottom: 1px solid #EFE8DC; font-size: .9rem; }}
+           border-bottom: 1px solid #E6DFD2; font-size: .9rem; }}
 .office:last-child {{ border-bottom: 0; }}
 .office .dot {{ width: .65rem; height: .65rem; border-radius: 50%; flex: none; }}
 .office .addr {{ color: {MUTED}; font-size: .84rem; }}
 .office .chip {{ margin-left: auto; font-size: .76rem; }}
 
 /* ---------- priority factors ---------- */
-.factors {{ border: 1px solid #EAE2D5; border-radius: 12px; overflow: hidden; margin-top: .3rem; }}
+.factors {{ border: 1px solid #E2DACB; border-radius: 12px; overflow: hidden; margin-top: .3rem; }}
 .factor {{ display: grid; grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.25fr) 1.2fr; gap: .9rem;
-           align-items: center; padding: .6rem .9rem; background: #FBF8F3; border-bottom: 1px solid #EFE8DC; }}
+           align-items: center; padding: .6rem .9rem; background: #F7F3EB; border-bottom: 1px solid #E6DFD2; }}
 .factor:last-child {{ border-bottom: 0; }}
 .f-name {{ font-weight: 600; font-size: .9rem; color: {INK}; }}
 .f-dots {{ display: flex; gap: 3px; margin-top: .25rem; }}
-.f-dots i {{ width: 7px; height: 7px; border-radius: 50%; background: #E3DACB; }}
-.f-dots i.on {{ background: {SAGE}; }}
+.f-dots i {{ width: 7px; height: 7px; border-radius: 50%; background: #D6CEBF; }}
+.f-dots i.on {{ background: {NAVY}; }}
 .f-value {{ font-size: .9rem; color: {INK}; }}
-.bar {{ height: 7px; border-radius: 999px; background: #ECE5D9; overflow: hidden; }}
+.bar {{ height: 7px; border-radius: 999px; background: #E4DED2; overflow: hidden; }}
 .bar > div {{ height: 100%; border-radius: 999px; }}
-.bar .good {{ background: #6F9681; }} .bar .mid {{ background: #C2A46B; }} .bar .low {{ background: {CLAY}; }}
+.bar .good {{ background: {GOOD}; }} .bar .mid {{ background: {MID}; }} .bar .low {{ background: {BAD}; }}
 .f-verdict {{ font-size: .78rem; color: {MUTED}; margin-top: .25rem; }}
+.f-verdict.bad {{ color: {BAD}; font-weight: 700; }}
+.f-verdict.good {{ color: {GOOD_TXT}; font-weight: 600; }}
+.factor.bad {{ background: {BAD_SOFT}; box-shadow: inset 4px 0 0 {BAD}; }}
 @media (max-width: 900px) {{ .factor {{ grid-template-columns: 1fr; gap: .3rem; }} }}
+
+/* ---------- neighborhood stat tiles (icons + flags) ---------- */
+.ms {{ font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; font-size: 1.15rem;
+       line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
+       -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; }}
+.zc {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 12px; padding: .7rem .85rem; }}
+.zc-head {{ display: flex; align-items: center; gap: .6rem; }}
+.zc-head .rank {{ background: {NAVY}; color: #fff; }}
+.zc-head .zt {{ font-weight: 700; font-size: .98rem; color: {INK}; }}
+.zc-head a {{ font-size: .78rem; color: {RUST}; text-decoration: none; font-weight: 600; }}
+.zc-head .spill {{ margin-left: auto; }}
+.zc-head .fitpill-old {{ margin-left: auto; background: {NAVY}; color: #fff; border-radius: 999px; padding: .15rem .6rem;
+                     font-size: .78rem; font-weight: 600; }}
+.tiles {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: .45rem; margin-top: .6rem; }}
+.tile {{ display: grid; grid-template-columns: auto 1fr; gap: .1rem .5rem; align-items: center; border-radius: 10px;
+         padding: .45rem .6rem; background: #F1ECE2; border: 1px solid #E2DACB; }}
+.tile .ms {{ grid-row: span 2; color: {NAVY}; font-size: 1.35rem; }}
+.tile .tv {{ font-weight: 700; font-size: .9rem; color: {INK}; line-height: 1.15; }}
+.tile .tl {{ font-size: .72rem; color: {MUTED}; line-height: 1.2; }}
+.tile .tf {{ grid-column: 1 / -1; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: .15rem; }}
+.tile.good {{ background: {GOOD_SOFT}; border-color: #B5D2B2; }}
+.tile.good .tf {{ color: {GOOD_TXT}; }}
+.tile.mid {{ background: {MID_SOFT}; border-color: #E5CF92; }}
+.tile.mid .tf {{ color: {MID_TXT}; }}
+.tile.bad {{ background: {BAD}; border-color: {BAD}; }}
+.tile.bad .ms, .tile.bad .tv, .tile.bad .tl, .tile.bad .tf {{ color: #FFF6EE; }}
+.zlegend {{ display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .76rem; color: {MUTED}; margin: .2rem 0 .5rem; }}
+.zlegend i {{ display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }}
 
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
@@ -220,18 +296,19 @@ def chips(items: list[str], kind: str | None = None) -> None:
 def _bar(pct: int | None) -> str:
     if pct is None:
         return '<div class="bar"></div>'
-    cls = "good" if pct >= 67 else ("mid" if pct >= 34 else "low")
+    cls = {"good": "good", "mid": "mid", "bad": "low"}[tone_of(pct)]
     return f'<div class="bar"><div class="{cls}" style="width:{max(pct, 3)}%"></div></div>'
 
 
 def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
                  stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool) -> None:
     """The always-visible part of a metro card: rank, name, offices, 3 numbers, top-3 priority bars, match ring."""
+    ring_color = {"good": GOOD, "mid": MID, "bad": BAD}[score_tone(score)]
     firm_html = "".join(f'<span class="fd"><i style="background:{FIRM_DOT.get(f, MUTED)}"></i>{html.escape(f)}</span>'
                         for f in firms) or "No matching offices"
     stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
                         for k, v, t in stats)
-    bar_html = "".join(f'<div class="mb"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
+    bar_html = "".join(f'<div class="mb {tone_of(p)}"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
                        f'{_bar(p)}</div>' for k, p in bars)
     _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
         f'<div class="cs-title">{html.escape(name)}{"<span class=star>★</span>" if saved else ""}</div>'
@@ -239,11 +316,11 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
         f'<div class="cs-stats">{stat_html}</div>'
         + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
            if bars else "")
-        + f'</div><div class="ring" style="--p:{score}" title="Match score: how well this city fits your priorities, compared with all Big 4 metros (0–100)"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
+        + f'</div><div class="ring" style="--p:{score};--c:{ring_color}" title="Match score: how well this city fits your priorities, compared with all Big 4 metros (0–100)"><div><div><b>{score}</b><small>match</small></div></div></div></div>')
 
 
-def map_caption(title: str, pill: str, note: str) -> None:
-    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="pill">{html.escape(pill)}</span>'
+def map_caption(title: str, pill: str, note: str, score: float | None = None) -> None:
+    _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="spill {score_tone(score)}">{html.escape(pill)}</span>'
         f'<small>{html.escape(note)}</small></div>')
 
 
@@ -296,14 +373,35 @@ def factor_row(name: str, weight: int, value: str, pct: int | None, verdict: str
         verdict = ("Best of all Big 4 metros" if pct == 100 else "Lowest of all Big 4 metros" if pct == 0
                    else f"Better than {pct}% of Big 4 metros")
         bar = _bar(pct)
-    return (f'<div class="factor"><div><div class="f-name">{html.escape(name)}</div>'
+    bad = pct is not None and pct < 34
+    good = pct is not None and pct >= 67
+    return (f'<div class="factor{" bad" if bad else ""}"><div><div class="f-name">{html.escape(name)}</div>'
             f'<div class="f-dots" title="Your priority: {weight} of 5">{dots}</div></div>'
             f'<div class="f-value">{html.escape(value)}</div>'
-            f'<div>{bar}<div class="f-verdict">{html.escape(verdict)}</div></div></div>')
+            f'<div>{bar}<div class="f-verdict{" bad" if bad else " good" if good else ""}">{"▼ " if bad else "▲ " if good else ""}{html.escape(verdict)}</div></div></div>')
 
 
 def factor_list(items: list[str]) -> None:
     _md('<div class="factors">' + "".join(items) + "</div>")
+
+
+def zip_card(rank: int, zcta: str, tiles: list[tuple[str, str, str, str]], fit: int | None) -> str:
+    """One neighborhood: header (rank, ZIP, map link, fit) + icon tiles (icon, value, label, good|mid|bad)."""
+    url = f"https://www.google.com/maps/search/?api=1&query=ZIP+{html.escape(zcta)}"
+    flag = {"good": "▲ Strong here", "mid": "Average", "bad": "▼ Weak here"}
+    tile_html = "".join(
+        f'<div class="tile {st_}"><span class="ms">{icon}</span><div class="tv">{html.escape(v)}</div>'
+        f'<div class="tl">{html.escape(lbl)}</div><div class="tf">{flag[st_]}</div></div>'
+        for icon, v, lbl, st_ in tiles)
+    fit_html = f'<span class="spill {score_tone(fit)}">{fit} fit</span>' if fit is not None else ""
+    return (f'<div class="zc"><div class="zc-head"><div class="rank">{rank}</div><span class="zt">ZIP {html.escape(zcta)}</span>'
+            f'<a href="{url}" target="_blank">View on map ↗</a>{fit_html}</div><div class="tiles">{tile_html}</div></div>')
+
+
+def zip_legend() -> None:
+    _md(f'<div class="zlegend"><span><i style="background:{GOOD_SOFT};border:1px solid #B5D2B2"></i>Strong vs. other ZIPs near this office</span>'
+        f'<span><i style="background:{MID_SOFT};border:1px solid #E5CF92"></i>Average</span>'
+        f'<span><i style="background:{BAD}"></i>Weak: worth a closer look</span></div>')
 
 
 def footer(text: str) -> None:
