@@ -9,14 +9,10 @@ textColor = "#1B2632"                 # Abyssal Anchorfish Blue
 linkColor = "#A35139"
 borderColor = "#C9C1B1"               # Oatmeal
 showWidgetBorder = true
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
-headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap, sans-serif"
-headingFontWeights = [700, 700, 600, 600, 600, 600]
+font = "sans serif"   # Inter + Plus Jakarta Sans are loaded in app/style.py (works on Streamlit 1.50+)
 baseFontSize = 14
 baseRadius = "10px"
 buttonRadius = "8px"
-metricValueFontSize = "1.5rem"
-metricValueFontWeight = 600
 dataframeHeaderBackgroundColor = "#E4DED2"
 redColor = "#A35139"
 orangeColor = "#E08A3C"
