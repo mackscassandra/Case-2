@@ -31,7 +31,6 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | `CENSUS_API_KEY` | 02_census_acs | https://api.census.gov/data/key_signup.html |
 | `BEA_API_KEY` | 03_bea_rpp | https://apps.bea.gov/api/signup/ |
 | `FBI_API_KEY` | 11_fbi_crime | https://api.data.gov/signup/ |
-| `GOOGLE_PLACES_API_KEY` | 10_google_places_cafes (optional) | Google Cloud console; set a budget cap first |
 
 ## Datasets
 
@@ -46,7 +45,6 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | 06 | 2024 presidential results (display only) | county | `elections_county` |
 | 08 | EPA National Walkability Index | block group → ZIP | `epa_walkability_zip` |
 | 09 | OpenStreetMap: cafes, restaurants, bars, gyms, sports centres, parks, dog parks, nature reserves, hiking trails, culture (cinemas, theatres, museums), childcare | ZIP | `osm_points`, `osm_amenities_zip` (+ `.csv`) |
-| 10 | Google Places cafe ratings (optional) | ZIP | `google_cafes_zip` |
 | 11 | FBI Crime Data Explorer (violent + property) | police agency → metro | `fbi_crime_agency` |
 | 12, 17 | Census ACS demographics for each office's tract/county/state (2020-2024) | office | `acs_offices`, `acs_offices_county` |
 | 14, 15 | WageScape job postings (Big 4, 2022 onward) and the 1/0 service-line codes built from them (see below) | posting → office | `wagescape/`, `office_service_postings.csv` |
@@ -65,7 +63,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 ### Not yet built (stretch)
 
-School quality (NCES + Stanford SEDA), air quality, CPA licensure rules. Google Places cafe ratings (step 10) are optional and not built: they need a paid key, so the app hides that category.
+School quality (NCES + Stanford SEDA), air quality, CPA licensure rules.
 
 ## What goes in GitHub
 
@@ -73,7 +71,7 @@ School quality (NCES + Stanford SEDA), air quality, CPA licensure rules. Google 
 
 ## Data attribution
 
-Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey (self-reported; owner's name to be added, see docs/salary_sources.md); Google Places, if used (display terms apply).
+Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey (self-reported; owner's name to be added, see docs/salary_sources.md).
 
 ## Data notes
 - **ZIP rent (`rent_est`)**: Zillow publishes rent for only about half the ZIPs in Big 4 metros, so gaps are filled from Census rent scaled to Zillow's level. Why, how accurate it is, and the alternatives we rejected: [docs/rent_estimate.md](docs/rent_estimate.md).
