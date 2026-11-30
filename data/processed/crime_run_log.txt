@@ -1,0 +1,71 @@
+  checking 1,046 agencies ({'partial_year': 761, 'not_reported': 285}) in 85 metros
+  earlier year found for 78 of 1,046 agencies; years used: {np.int64(2019): 15, np.int64(2020): 33, np.int64(2021): 6, np.int64(2022): 14, np.int64(2023): 10}
+                             agency_name cbsa_code  population       reason  fallback_year  violent_count  property_count
+         New York City Police Department     35620   8299271.0     complete           <NA>            NaN             NaN
+           Los Angeles Police Department     31080   3796352.0     complete           <NA>            NaN             NaN
+               Chicago Police Department     16980   2638698.0     complete           <NA>            NaN             NaN
+               Houston Police Department     26420   2319160.0     complete           <NA>            NaN             NaN
+          Harris County Sheriff's Office     26420   2151209.0     complete           <NA>            NaN             NaN
+Las Vegas Metropolitan Police Department     29820   1716565.0     complete           <NA>            NaN             NaN
+               Phoenix Police Department     38060   1662809.0     complete           <NA>            NaN             NaN
+          Philadelphia Police Department     37980   1549259.0     complete           <NA>            NaN             NaN
+           San Antonio Police Department     41700   1514458.0     complete           <NA>            NaN             NaN
+             San Diego Police Department     41740   1389024.0     complete           <NA>            NaN             NaN
+        Suffolk County Police Department     35620   1375271.0 not_reported           2023          643.0          7652.0
+                Dallas Police Department     19100   1321502.0     complete           <NA>            NaN             NaN
+     Miami-Dade County Police Department     33100   1212003.0     complete           <NA>            NaN             NaN
+     Los Angeles County Sheriff's Office     31080   1110752.0     complete           <NA>            NaN             NaN
+    Hillsborough County Sheriff's Office     45300   1110150.0     complete           <NA>            NaN             NaN
+        Fairfax County Police Department     47900   1107151.0     complete           <NA>            NaN             NaN
+         Nassau County Police Department     35620   1102071.0     complete           <NA>            NaN             NaN
+           Jacksonville Sheriff's Office     27260   1017014.0     complete           <NA>            NaN             NaN
+ Charlotte-Mecklenburg Police Department     16740   1003130.0     complete           <NA>            NaN             NaN
+            Fort Worth Police Department     19100    997476.0     complete           <NA>            NaN             NaN
+              Honolulu Police Department     46520    992973.0     complete           <NA>            NaN             NaN
+                Austin Police Department     12420    984613.0     complete           <NA>            NaN             NaN
+          Orange County Sheriff's Office     36740    960113.0 partial_year           <NA>            NaN             NaN
+              San Jose Police Department     41940    956840.0     complete           <NA>            NaN             NaN
+              Columbus Police Department     18140    915447.0     complete           <NA>            NaN             NaN
+     Montgomery County Police Department     47900    915053.0     complete           <NA>            NaN             NaN
+          Indianapolis Police Department     26900    890685.0     complete           <NA>            NaN             NaN
+      Baltimore County Police Department     12580    852726.0     complete           <NA>            NaN             NaN
+       Gwinnett County Police Department     12060    842999.0     complete           <NA>            NaN             NaN
+         San Francisco Police Department     41860    802856.0     complete           <NA>            NaN             NaN
+               Seattle Police Department     42660    760058.0     complete           <NA>            NaN             NaN
+Prince George's County Police Department     47900    737317.0     complete           <NA>            NaN             NaN
+                Denver Police Department     19740    722031.0     complete           <NA>            NaN             NaN
+         Oklahoma City Police Department     36420    709456.0     complete           <NA>            NaN             NaN
+      Palm Beach County Sheriff's Office     33100    709392.0 partial_year           <NA>            NaN             NaN
+            Washington Police Department     47900    702250.0     complete           <NA>            NaN             NaN
+Metropolitan Nashville Police Department     34980    698987.0     complete           <NA>            NaN             NaN
+      Louisville Metro Police Department     31140    676843.0     complete           <NA>            NaN             NaN
+                Boston Police Department     14460    659049.0     complete           <NA>            NaN             NaN
+               Detroit Police Department     19820    651171.0     complete           <NA>            NaN             NaN
+  saved data/processed/fbi_crime_fallback.parquet: 1,046 rows x 11 cols
+  highest null shares: property_count=93%, months_reported=93%, fallback_year=93%, violent_count=93%, months_2024=27%
+  exists, skipping: data/raw/pr_police/2025-01.zip
+  exists, skipping: data/raw/pr_police/2025-02.zip
+  exists, skipping: data/raw/pr_police/2025-03.zip
+  exists, skipping: data/raw/pr_police/2025-04.zip
+  exists, skipping: data/raw/pr_police/2025-05.zip
+  exists, skipping: data/raw/pr_police/2025-06.zip
+  exists, skipping: data/raw/pr_police/2025-07.zip
+  exists, skipping: data/raw/pr_police/2025-08.zip
+  exists, skipping: data/raw/pr_police/2025-09.zip
+  exists, skipping: data/raw/pr_police/2025-10.zip
+  exists, skipping: data/raw/pr_police/2025-11.zip
+  exists, skipping: data/raw/pr_police/2025-12.zip
+  wrote data/processed/pr_police_inventory.txt
+  exists, skipping: data/raw/pr_police/2025-01.zip
+  exists, skipping: data/raw/pr_police/2025-02.zip
+  exists, skipping: data/raw/pr_police/2025-03.zip
+  exists, skipping: data/raw/pr_police/2025-04.zip
+  exists, skipping: data/raw/pr_police/2025-05.zip
+  exists, skipping: data/raw/pr_police/2025-06.zip
+  exists, skipping: data/raw/pr_police/2025-07.zip
+  exists, skipping: data/raw/pr_police/2025-08.zip
+  exists, skipping: data/raw/pr_police/2025-09.zip
+  exists, skipping: data/raw/pr_police/2025-10.zip
+  exists, skipping: data/raw/pr_police/2025-11.zip
+  exists, skipping: data/raw/pr_police/2025-12.zip
+parser not written yet: run with --inventory first
