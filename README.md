@@ -24,14 +24,6 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 **Or run it on GitHub (no laptop needed):** add `CENSUS_API_KEY`, `BEA_API_KEY` and `FBI_API_KEY` (optionally `CONTACT_EMAIL`) as repository secrets (Settings → Secrets and variables → Actions), then go to **Actions → Run data pipeline → Run workflow**. Results are committed to `data/processed/`; files over ~95 MB are skipped from the commit but included in the run's `pipeline-output` artifact along with the full log.
 
-## Free API keys you need
-
-| Key | Used by | Sign up |
-| --- | --- | --- |
-| `CENSUS_API_KEY` | 02_census_acs | https://api.census.gov/data/key_signup.html |
-| `BEA_API_KEY` | 03_bea_rpp | https://apps.bea.gov/api/signup/ |
-| `FBI_API_KEY` | 11_fbi_crime | https://api.data.gov/signup/ |
-
 ## Datasets
 
 | Step | Dataset | Level | Output (`data/processed/`) |
@@ -60,10 +52,6 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 - `salary_base.csv` — entry-level starting salary per firm × service line (25th/75th percentiles) from a self-reported, unverified crowd-sourced survey, built by `19_salary_survey.py`. Sources and caveats: [docs/salary_sources.md](docs/salary_sources.md).
 - `state_taxes.csv` — no-wage-tax flag and income tax rate at $75k for every state, computed with PolicyEngine-US by `16_state_income_tax.py`. `combined_sales_tax_rate` is empty and not used.
 - `local_income_taxes.csv` — cities with local income tax (NYC, Philadelphia, etc.).
-
-### Not yet built (stretch)
-
-School quality (NCES + Stanford SEDA), air quality, CPA licensure rules.
 
 ## What goes in GitHub
 
