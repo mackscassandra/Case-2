@@ -145,3 +145,49 @@ def test_distance_defaults_to_hobby_data_radius():
     app = (Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py").read_text()
     assert re.search(r"MILES_MIN, MILES_MAX, MILES_DEFAULT = \d+, 30, 15", app)
     assert "OSM_MILES = 15" in app and "show as no data" in app
+
+
+# ---- taxes follow the office's state, not the metro's first-listed state ----
+def _with_nj_offices(tables, n_nj):
+    """Give the New York metro `n_nj` extra New Jersey offices (EY)."""
+    extra = pd.DataFrame({
+        "firm": ["EY"] * n_nj, "office_name": [f"Newark {i}" for i in range(n_nj)],
+        "cbsa_code": ["35620"] * n_nj, "city": ["Newark"] * n_nj, "state": ["NJ"] * n_nj,
+        "lat": [40.73] * n_nj, "lon": [-74.17] * n_nj, "audit": ["Y"] * n_nj,
+        "tax": ["Y"] * n_nj, "advisory": ["Y"] * n_nj})
+    return pd.concat([tables["offices"], extra], ignore_index=True)
+
+
+def _ny_row(tables, offices, inputs):
+    m = score_metros(tables["metro"], offices, tables["state_taxes"], tables["local_taxes"],
+                     tables["salary_base"], inputs.__class__(**{**inputs.__dict__, "top_n_metros": 50}))
+    return m[m["cbsa_code"] == "35620"].iloc[0]
+
+
+def test_tax_state_is_where_most_offices_are(tables):
+    inp = UserInputs(weights={"pay": 5}, salary=80000)
+    ny = _ny_row(tables, _with_nj_offices(tables, 3), inp)       # 3 NJ offices vs 1 NY office
+    assert ny["state"] == "NJ"
+    assert ny["local_tax"] == 0                                  # NYC tax does not follow to NJ
+    assert _ny_row(tables, tables["offices"], inp)["state"] == "NY"
+
+
+def test_exclude_state_drops_those_offices_not_whole_metro(tables):
+    offices = _with_nj_offices(tables, 2)
+    inp = UserInputs(weights={"pay": 5}, exclude_states=("NJ",))
+    assert _ny_row(tables, offices, inp)["n_offices_allowed"] == 1          # NY metro stays: PwC New York
+    kept = rank_offices(offices, "35620", pd.Series({"wage_multiplier": 1.3}), tables["salary_base"], inp,
+                        tables["state_taxes"])
+    assert set(kept["state"]) == {"NY"}
+    only_nj = UserInputs(weights={"pay": 5}, exclude_states=("NY",), firms=("EY",))
+    m = score_metros(tables["metro"], offices, tables["state_taxes"], tables["local_taxes"],
+                     tables["salary_base"], only_nj)
+    assert "35620" in set(m["cbsa_code"])                                   # EY's NJ offices remain
+
+
+def test_unknown_state_is_not_treated_as_tax_free(tables):
+    offices = tables["offices"].copy()
+    offices.loc[offices["cbsa_code"] == "12420", "state"] = "ZZ"           # not in state_taxes
+    m = score_metros(tables["metro"], offices, tables["state_taxes"], tables["local_taxes"],
+                     tables["salary_base"], UserInputs(weights={"pay": 5}, no_state_income_tax=True))
+    assert "12420" not in set(m["cbsa_code"])
