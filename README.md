@@ -24,15 +24,6 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 **Or run it on GitHub (no laptop needed):** add `CENSUS_API_KEY`, `BEA_API_KEY` and `FBI_API_KEY` (optionally `CONTACT_EMAIL`) as repository secrets (Settings → Secrets and variables → Actions), then go to **Actions → Run data pipeline → Run workflow**. Results are committed to `data/processed/`; files over ~95 MB are skipped from the commit but included in the run's `pipeline-output` artifact along with the full log.
 
-## Free API keys you need
-
-| Key | Used by | Sign up |
-| --- | --- | --- |
-| `CENSUS_API_KEY` | 02_census_acs | https://api.census.gov/data/key_signup.html |
-| `BEA_API_KEY` | 03_bea_rpp | https://apps.bea.gov/api/signup/ |
-| `FBI_API_KEY` | 11_fbi_crime | https://api.data.gov/signup/ |
-| `GOOGLE_PLACES_API_KEY` | 10_google_places_cafes (optional) | Google Cloud console; set a budget cap first |
-
 ## Datasets
 
 | Step | Dataset | Level | Output (`data/processed/`) |
@@ -46,21 +37,21 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | 06 | 2024 presidential results (display only) | county | `elections_county` |
 | 08 | EPA National Walkability Index | block group → ZIP | `epa_walkability_zip` |
 | 09 | OpenStreetMap: cafes, restaurants, bars, gyms, sports centres, parks, dog parks, nature reserves, hiking trails, culture (cinemas, theatres, museums), childcare | ZIP | `osm_points`, `osm_amenities_zip` (+ `.csv`) |
-| 10 | Google Places cafe ratings (optional) | ZIP | `google_cafes_zip` |
 | 11 | FBI Crime Data Explorer (violent + property) | police agency → metro | `fbi_crime_agency` |
+| 12, 17 | Census ACS demographics for each office's tract/county/state (2020-2024) | office | `acs_offices`, `acs_offices_county` |
+| 14, 15 | WageScape job postings (Big 4, 2022 onward) and the 1/0 service-line codes built from them (see below) | posting → office | `wagescape/`, `office_service_postings.csv` |
 | 16 | NOAA 1991-2020 climate normals: avg temp, summer high, winter low, 90°F+ days, freezing days, rain, rainy days, snow | office city → metro | `climate_city`, `climate_metro` |
+| 16 | State income tax by salary ($40k-$200k), computed with PolicyEngine-US (tax year in the file) | state | `state_income_tax` |
+| 19 | Crowd-sourced Big 4 entry-level salary survey, summarized (see [docs/salary_sources.md](docs/salary_sources.md)) | firm × service line | `salary_survey_entry`, `salary_base_survey_draft.csv` |
+| 20 | USGS PAD-US 4.1 public land within 30 miles of each office | metro | `public_land_metro` |
 | build | Everything joined | ZIP + metro | `zip_features`, `metro_features` |
 
 ### Entered by hand (`data/manual/`)
 
-- `big4_offices.csv` — 318 US offices for Deloitte (91), EY (82), KPMG (75) and PwC (70), from each firm's official office locator (Nov 18, 2026). `office_type` marks specialty sites (Deloitte Digital, EY wavespace, Deloitte University, etc.); `notes` flags entries that needed a fix. Service-line columns are blank: the firms don't publish them per office. `01b_offices.py` adds metro and county codes automatically.
-- `salary_base.csv` — posted pay ranges from Big 4 job postings in pay-transparency states.
-- `state_taxes.csv` — the no-wage-tax flag is filled; add rates from the Tax Foundation.
+- `big4_offices.csv` — 318 US offices for Deloitte (91), EY (82), KPMG (75) and PwC (70), from each firm's official office locator (Nov 18, 2026). `office_type` marks specialty sites (Deloitte Digital, EY wavespace, Deloitte University, etc.); `notes` flags entries that needed a fix. The `audit`, `tax` and `advisory` columns are coded 1/0 from WageScape job postings by `15_office_service_lines.py` (the firms don't publish services per office); specialty sites are left blank. `01b_offices.py` adds metro and county codes automatically.
+- `salary_base.csv` — entry-level starting salary per firm × service line (25th/75th percentiles) from a self-reported, unverified crowd-sourced survey, built by `19_salary_survey.py`. Sources and caveats: [docs/salary_sources.md](docs/salary_sources.md).
+- `state_taxes.csv` — no-wage-tax flag and income tax rate at $75k for every state, computed with PolicyEngine-US by `16_state_income_tax.py`. `combined_sales_tax_rate` is empty and not used.
 - `local_income_taxes.csv` — cities with local income tax (NYC, Philadelphia, etc.).
-
-### Not yet built (stretch)
-
-School quality (NCES + Stanford SEDA), air quality, CPA licensure rules.
 
 ## What goes in GitHub
 
@@ -68,7 +59,7 @@ School quality (NCES + Stanford SEDA), air quality, CPA licensure rules.
 
 ## Data attribution
 
-Census Bureau, BEA, BLS, FBI, EPA (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Google Places (display terms apply).
+Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey (self-reported; owner's name to be added, see docs/salary_sources.md).
 
 ## Data notes
 - **ZIP rent (`rent_est`)**: Zillow publishes rent for only about half the ZIPs in Big 4 metros, so gaps are filled from Census rent scaled to Zillow's level. Why, how accurate it is, and the alternatives we rejected: [docs/rent_estimate.md](docs/rent_estimate.md).
