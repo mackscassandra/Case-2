@@ -50,7 +50,8 @@ FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230
 LEVELS = {1: "Not important", 2: "Nice to have", 3: "Matters", 4: "Important", 5: "Top priority"}
 DEFAULT_LEVEL = 3
 TOP_N = 8                                         # compact cards make room for more matches
-MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 15, 15   # hobby data only covers ZIPs within 15 mi of an office
+MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 30, 15   # rent/walkability go to 30 mi; parks/cafés/bars data stops at 15
+OSM_MILES = 15
 
 
 # ------------------------------------------------------------------ data
@@ -143,6 +144,9 @@ def must_haves(p: str):
                                     key=f"{p}rent")
     A["max_miles"] = st.slider("Max distance from the office (miles)", MILES_MIN, MILES_MAX, int(A["max_miles"]),
                                key=f"{p}miles")
+    if A["max_miles"] > OSM_MILES:
+        st.caption(f"Parks, cafés and nightlife data covers areas within {OSM_MILES} miles of any Big 4 office. "
+                   "Farther out, those show as no data and count as average in the neighborhood fit.")
 
 
 # ------------------------------------------------------------------ questionnaire
@@ -198,6 +202,11 @@ def toggle(label: str, options: list[str], state_key: str, **kw):
         if ss.get(wkey) is not None:
             ss[state_key] = ss[wkey]
     st.segmented_control(label, options, key=wkey, on_change=_copy, label_visibility="collapsed", **kw)
+
+
+def save_and_select(code: str):
+    toggle_save(code)
+    ss["selected"] = code
 
 
 def toggle_save(code: str):
@@ -268,9 +277,21 @@ def select(code: str, open_details: bool | None = None):
         ss["open"] = {c for c in ss["open"] if c != code} | ({code} if open_details else set())
 
 
+PIN_PX, PIN_SEL_PX = 9, 12     # map pins are fixed screen sizes (pixels) at every zoom
+
+
+def _fixed_px(px: int) -> dict:
+    """Make a ScatterplotLayer draw at exactly `px` pixels whatever the zoom or deck.gl version:
+    a tiny radius in meters, clamped up and down to the same pixel size."""
+    return {"get_radius": 1, "radius_min_pixels": px, "radius_max_pixels": px}
+
+
 def results_map(results: list[dict]):
-    """Small map that stays on screen: numbered pins for every match, the selected city zoomed
-    in with its offices and suggested ZIPs, saved cities ringed in gold."""
+    """The map beside the cards.
+
+    This city: only the selected city's offices (firm colors) and suggested neighborhoods (orange rings),
+    framed to fit them. All matches: one numbered pin per match (selected = rust, saved = orange ring).
+    Clicking a pin selects that city and switches to This city."""
     sel = ss.get("selected")
     pins = []
     for rank, r in enumerate(results, 1):
@@ -278,10 +299,9 @@ def results_map(results: list[dict]):
         code = r["metro"]["cbsa_code"]
         pins.append({"code": code, "rank": str(rank), "lat": lat, "lon": lon,
                      "tip_title": f"#{rank} {r['metro']['cbsa_name']}",
-                     "tip_detail": f"match {r['metro']['score']:.0f}/100" + (" · saved" if code in ss["saved"] else ""),
-                     "fill": [163, 81, 57] if code == sel else [44, 59, 77],
-                     "line": [255, 177, 98] if code in ss["saved"] else [251, 248, 242],
-                     "r": 15 if code == sel else 11})
+                     "tip_detail": f"match {r['metro']['score']:.0f}/100" + (" · saved" if code in ss["saved"] else "")
+                                   + " · click to open",
+                     "line": [255, 177, 98] if code in ss["saved"] else [251, 248, 242]})
     pins = pd.DataFrame(pins)
     layers = []
     zoomed = ss.get("map_view", "This city") == "This city" and sel in set(pins["code"])
@@ -289,42 +309,72 @@ def results_map(results: list[dict]):
         r = next(r for r in results if r["metro"]["cbsa_code"] == sel)
         if len(r["zips"]):
             zp = zip_tips(r["zips"].assign(metro=r["metro"]["cbsa_name"]))
-            layers.append(pdk.Layer("ScatterplotLayer", zp, get_position="[lon, lat]", get_fill_color=[255, 177, 98, 80],
-                                    get_line_color=[224, 138, 60], stroked=True, line_width_min_pixels=1.5,
-                                    get_radius=900, radius_min_pixels=5, pickable=True))
+            layers.append(pdk.Layer("ScatterplotLayer", zp, id="zips", get_position="[lon, lat]",
+                                    get_fill_color=[255, 177, 98, 90], get_line_color=[224, 138, 60], stroked=True,
+                                    line_width_min_pixels=2, pickable=True, **_fixed_px(8)))
         off = office_tips(r["offices"].dropna(subset=["lat", "lon"]).copy())
         off["color"] = off["firm"].map(FIRM_COLORS)
-        layers.append(pdk.Layer("ScatterplotLayer", off, get_position="[lon, lat]", get_fill_color="color",
-                                get_line_color=[47, 45, 42], stroked=True, line_width_min_pixels=1.5,
-                                get_radius=400, radius_min_pixels=7, pickable=True))
-        # fit the view to this city's offices + suggested ZIPs, never closer than a whole-metro view
+        layers.append(pdk.Layer("ScatterplotLayer", off, id="offices", get_position="[lon, lat]", get_fill_color="color",
+                                get_line_color=[27, 38, 50], stroked=True, line_width_min_pixels=2, pickable=True,
+                                **_fixed_px(8)))
+        # frame this city's offices + suggested ZIPs, never closer than a whole-metro view
         pts = pd.concat([r["offices"][["lat", "lon"]], r["zips"][["lat", "lon"]] if len(r["zips"]) else None]).dropna()
         view = pdk.data_utils.compute_view(pts[["lon", "lat"]], view_proportion=1)
         view.zoom = max(6.5, min(view.zoom - 1.2, 9.0))
     else:
-        view = pdk.ViewState(latitude=38.5, longitude=-96.0, zoom=2.9)
-    pin_layer = pins if not zoomed else pins[pins["code"] != sel]
-    layers += [pdk.Layer("ScatterplotLayer", pin_layer, get_position="[lon, lat]", get_fill_color="fill",
-                         get_line_color="line", stroked=True, line_width_min_pixels=2.5, radius_units="pixels",
-                         get_radius="r", pickable=True),
-               pdk.Layer("TextLayer", pin_layer, get_position="[lon, lat]", get_text="rank", get_size=12,
-                         get_color=[255, 255, 255], font_weight=700)]
-    st.pydeck_chart(pdk.Deck(layers=layers, map_style="light", initial_view_state=view,
-                             tooltip={"text": "{tip_title}\n{tip_detail}"}), height=340)
+        others, me = pins[pins["code"] != sel], pins[pins["code"] == sel]
+        for df, fill, px, lid in ((others, [44, 59, 77], PIN_PX, "pins"), (me, [163, 81, 57], PIN_SEL_PX, "pins_sel")):
+            layers += [pdk.Layer("ScatterplotLayer", df, id=lid, get_position="[lon, lat]", get_fill_color=fill,
+                                 get_line_color="line", stroked=True, line_width_min_pixels=2.5, pickable=True,
+                                 **_fixed_px(px)),
+                       pdk.Layer("TextLayer", df, id=f"{lid}_n", get_position="[lon, lat]", get_text="rank",
+                                 get_size=11, get_color=[255, 255, 255], font_weight=700)]
+        view = pdk.data_utils.compute_view(pins[["lon", "lat"]], view_proportion=1)   # frame every pin
+        view.zoom = max(1.5, min(view.zoom - 0.6, 6.0))
+    event = st.pydeck_chart(pdk.Deck(layers=layers, map_style="light", initial_view_state=view,
+                                     tooltip={"text": "{tip_title}\n{tip_detail}"}),
+                            height=340, on_select="rerun", selection_mode="single-object",
+                            key=f"map_{'city_' + str(sel) if zoomed else 'all'}")
+    _pin_clicked(event)
+
+
+def _pin_clicked(event):
+    """A click on a city pin (All matches view) selects that city and zooms to it."""
+    try:
+        objs = (event.selection or {}).get("objects") or {}
+    except AttributeError:
+        return
+    hit = (objs.get("pins") or objs.get("pins_sel") or [None])[0]
+    code = hit.get("code") if hit else None
+    if not code:                                   # nothing picked (or picked an empty spot): reset
+        ss["_pin_handled"] = None
+        return
+    if code != ss.get("_pin_handled"):             # act once per new click; the map remembers old picks
+        ss["_pin_handled"] = code
+        ss["selected"], ss["map_view"] = code, "This city"
+        st.rerun()
 
 
 def map_panel(results: list[dict]):
     with st.container(key="mapcol"):
-        names = {r["metro"]["cbsa_code"]: (i, r["metro"]) for i, r in enumerate(results, 1)}
+        names = {r["metro"]["cbsa_code"]: (i, r) for i, r in enumerate(results, 1)}
         sel = ss.get("selected")
-        toggle("Map view", ["This city", "All matches"], "map_view", width="stretch")
+        toggle("Map view", ["This city", "All matches"], "map_view", width="stretch",
+               format_func=lambda v: (":material/location_city: " if v == "This city" else ":material/public: ") + v)
         results_map(results)
         if sel in names:
-            rank, m = names[sel]
-            style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match",
-                              "Big dots: offices (Deloitte green, PwC red, EY yellow, KPMG blue) · "
-                              "orange rings: suggested neighborhoods" if ss.get("map_view") == "This city" else
-                              "Numbered pins: your matches · rust: selected · orange ring: saved", rank_pct=score_rank_pct(sel))
+            rank, r = names[sel]
+            m = r["metro"]
+            style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match", "", rank_pct=score_rank_pct(sel))
+            if ss.get("map_view") == "This city":
+                firms = sorted(r["offices"]["firm"].dropna().unique()) if len(r["offices"]) else []
+                style.map_legend([("dot", style.FIRM_DOT.get(f, "#999"), f"{f} office") for f in firms]
+                                 + [("ring", "#E08A3C", "Suggested neighborhood (ZIP)")])
+            else:
+                style.map_legend([("num", "#2C3B4D", "Your matches (number = rank)"),
+                                  ("num", "#A35139", "Selected city"),
+                                  ("ringnum", "#FFB162", "Saved"),
+                                  ("hint", "", "Click a pin to open that city")])
 
 
 def metro_card(rank: int, r: dict, line: str):
@@ -352,7 +402,7 @@ def metro_card(rank: int, r: dict, line: str):
                       on_click=select, args=(code, not is_open), type="primary" if is_open else "secondary")
             st.button("On map", key=f"map_{code}", width="content", icon=":material/location_on:",
                       on_click=select, args=(code,), disabled=is_sel and ss.get("map_view") == "This city")
-            st.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=toggle_save, args=(code,),
+            st.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=save_and_select, args=(code,),
                       width="content")
         if is_open:
             card_details(m, offs, zips, line, code)
@@ -444,13 +494,20 @@ HOOD_TILE = {   # category -> (Material icon, label, value formatter for a ZIP r
     "commute": ("commute", "to the office", lambda z: f"{z['miles_to_office']:.1f} mi"),
     "walkability": ("directions_walk", "walkability (of 20)",
                     lambda z: "n/a" if pd.isna(z.get("walk_index")) else f"{z['walk_index']:.1f}"),
-    "fitness_outdoors": ("park", "parks & gyms", lambda z: f"{int((z.get('n_park') or 0) + (z.get('n_gym') or 0))}"),
-    "food_coffee": ("local_cafe", "cafés & restaurants",
-                    lambda z: f"{int((z.get('n_cafe') or 0) + (z.get('n_restaurant') or 0))}"),
-    "nightlife": ("nightlife", "bars", lambda z: f"{int(z.get('n_bar') or 0)}"),
+    "fitness_outdoors": ("park", "parks & gyms", lambda z: count_text(z, "n_park", "n_gym")),
+    "food_coffee": ("local_cafe", "cafés & restaurants", lambda z: count_text(z, "n_cafe", "n_restaurant")),
+    "nightlife": ("nightlife", "bars", lambda z: count_text(z, "n_bar")),
     "young_professionals": ("groups", "aged 22–34", lambda z: pct_text(z.get("pct_age_22_34"))),
     "family": ("family_restroom", "households with kids", lambda z: pct_text(z.get("pct_hh_with_kids"))),
 }
+
+
+def count_text(z, *cols) -> str:
+    """Sum of OpenStreetMap counts, or 'n/a' where the ZIP is outside the 15-mile data area."""
+    vals = [z.get(c) for c in cols]
+    if all(v is None or pd.isna(v) for v in vals):
+        return "n/a"
+    return f"{int(sum(0 if v is None or pd.isna(v) else v for v in vals))}"
 
 
 def pct_text(v) -> str:
@@ -480,8 +537,12 @@ def hoods_table(offs: pd.DataFrame, zips: pd.DataFrame):
                 continue
             icon, lbl, fmt = HOOD_TILE[cat]
             sc = z.get(f"cat_{cat}")
-            state = "mid" if sc is None or pd.isna(sc) else ("good" if sc >= 67 else "bad" if sc <= 33 else "mid")
-            tiles.append((icon, fmt(z), lbl, state))
+            value = fmt(z)
+            if value == "n/a":
+                state = "na"                       # no data: don't show the median fill-in as "Average"
+            else:
+                state = "mid" if sc is None or pd.isna(sc) else ("good" if sc >= 67 else "bad" if sc <= 33 else "mid")
+            tiles.append((icon, value, lbl, state))
         cards.append(style.zip_card(i, z["zcta"], tiles, round(z["score"]) if ranked else None))
     style.rows(cards)
     if (zips.get("rent_source") is not None) and (zips["rent_source"] != "zillow").any():

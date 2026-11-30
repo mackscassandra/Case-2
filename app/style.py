@@ -245,6 +245,8 @@ h3 {{ font-size: 1.15rem !important; }}
 .tile.mid {{ background: {MID_SOFT}; border-color: #E5CF92; }}
 .tile.mid .tf {{ color: {MID_TXT}; }}
 .tile.bad {{ background: {BAD}; border-color: {BAD}; }}
+.tile.na {{ background: transparent; border-style: dashed; }}
+.tile.na .ms, .tile.na .tv, .tile.na .tf {{ color: {MUTED}; }}
 .tile.bad .ms, .tile.bad .tv, .tile.bad .tl, .tile.bad .tf {{ color: #FFF6EE; }}
 .zlegend {{ display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .76rem; color: {MUTED}; margin: .2rem 0 .5rem; }}
 .zlegend i {{ display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }}
@@ -284,6 +286,23 @@ h3 {{ font-size: 1.15rem !important; }}
 [data-testid="stSidebar"] .levels span {{ background: rgba(255,255,255,.06); border-color: #3B4B5F; color: #C3CCD7; }}
 [data-testid="stSidebar"] .levels b {{ background: #C8693F; }}
 [data-testid="stSidebar"] .levels .hint {{ background: transparent; border: 0; padding-left: 0; }}
+
+/* ---------- map legend + view toggle ---------- */
+.legend {{ display: flex; flex-wrap: wrap; gap: .3rem .85rem; margin-top: .4rem; font-size: .76rem; color: {INK}; }}
+.legend span {{ display: inline-flex; align-items: center; gap: .35rem; }}
+.legend i {{ display: inline-grid; place-items: center; width: .85rem; height: .85rem; border-radius: 50%; flex: none;
+            font-style: normal; font-size: .55rem; font-weight: 700; color: #fff; }}
+.legend i.ring {{ background: rgba(255,177,98,.35); border: 2px solid; width: .75rem; height: .75rem; }}
+.legend i.num {{ width: 1rem; height: 1rem; border: 2px solid #FBF8F2; box-shadow: 0 0 0 1px #D6CEBF; }}
+.legend i.ringnum {{ width: 1rem; height: 1rem; background: {NAVY}; border: 2.5px solid; }}
+.legend .hint {{ color: {MUTED}; font-style: italic; }}
+.st-key-mapcol [data-testid="stButtonGroup"] button {{ min-height: 2.4rem; font-size: .9rem; }}
+.st-key-mapcol [data-testid="stBaseButton-segmented_controlActive"],
+.st-key-viewnav [data-testid="stBaseButton-segmented_controlActive"] {{ background: {NAVY} !important; border-color: {NAVY} !important; }}
+.st-key-mapcol [data-testid="stBaseButton-segmented_controlActive"] *,
+.st-key-viewnav [data-testid="stBaseButton-segmented_controlActive"] * {{ color: #FBF8F2 !important; }}
+.st-key-mapcol [data-testid="stBaseButton-segmented_control"]:hover,
+.st-key-viewnav [data-testid="stBaseButton-segmented_control"]:hover {{ border-color: {FLAME} !important; background: rgba(255,177,98,.12) !important; }}
 
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
@@ -367,7 +386,7 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
 
 def map_caption(title: str, pill: str, note: str, rank_pct: float | None = None) -> None:
     _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="spill {tone_of(rank_pct)}">{html.escape(pill)}</span>'
-        f'<small>{html.escape(note)}</small></div>')
+        + (f'<small>{html.escape(note)}</small>' if note else "") + '</div>')
 
 
 def callout(lines: list[str]) -> None:
@@ -434,7 +453,7 @@ def factor_list(items: list[str]) -> None:
 def zip_card(rank: int, zcta: str, tiles: list[tuple[str, str, str, str]], fit: int | None) -> str:
     """One neighborhood: header (rank, ZIP, map link, fit) + icon tiles (icon, value, label, good|mid|bad)."""
     url = f"https://www.google.com/maps/search/?api=1&query=ZIP+{html.escape(zcta)}"
-    flag = {"good": "▲ Strong here", "mid": "Average", "bad": "▼ Weak here"}
+    flag = {"good": "▲ Strong here", "mid": "Average", "bad": "▼ Weak here", "na": "No data"}
     tile_html = "".join(
         f'<div class="tile {st_}"><span class="ms">{icon}</span><div class="tv">{html.escape(v)}</div>'
         f'<div class="tl">{html.escape(lbl)}</div><div class="tf">{flag[st_]}</div></div>'
@@ -485,6 +504,23 @@ def level_legend(levels: dict[int, str]) -> None:
     """Compact key for the 1-5 priority sliders."""
     items = "".join(f"<span><b>{n}</b>{html.escape(t)}</span>" for n, t in levels.items())
     _md(f'<div class="levels">{items}<span class="hint">Everything starts at 3. Move what you care about.</span></div>')
+
+
+def map_legend(items: list[tuple[str, str, str]]) -> None:
+    """items: (kind, color, label); kind = dot | ring | num | ringnum | hint."""
+    out = []
+    for kind, color, text in items:
+        if kind == "hint":
+            out.append(f'<span class="hint">{html.escape(text)}</span>')
+        elif kind == "dot":
+            out.append(f'<span><i style="background:{color};border:1.5px solid #1B2632"></i>{html.escape(text)}</span>')
+        elif kind == "ring":
+            out.append(f'<span><i class="ring" style="border-color:{color}"></i>{html.escape(text)}</span>')
+        elif kind == "num":
+            out.append(f'<span><i class="num" style="background:{color}">1</i>{html.escape(text)}</span>')
+        else:
+            out.append(f'<span><i class="ringnum" style="border-color:{color}">1</i>{html.escape(text)}</span>')
+    _md('<div class="legend">' + "".join(out) + "</div>")
 
 
 def footer(text: str) -> None:
