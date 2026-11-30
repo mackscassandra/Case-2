@@ -119,8 +119,10 @@ def main():
     z = load("geo_zcta", ["zcta", "land_sqmi", "lat", "lon", "county_fips", "state", "cbsa_code"])
     if z is None:
         raise SystemExit("Run 01_geography.py first")
-    for name in ["acs_zcta", "zillow_zip", "epa_walkability_zip", "osm_amenities_zip", "google_cafes_zip"]:
+    for name in ["acs_zcta", "zillow_zip", "epa_walkability_zip", "osm_amenities_zip"]:
         z = join(z, load(name), "zcta")
+    # Political data: gathered in the data stage (06_elections.py) but unused afterwards. The app
+    # neither scores nor displays it (scoring refuses political columns, see recommender/criteria.py).
     for name in ["elections_county"]:
         z = join(z, load(name), "county_fips")
     for name in ["bea_rpp_cbsa", "bls_accountant_wages_cbsa"]:
