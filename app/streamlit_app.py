@@ -17,7 +17,25 @@ import pandas as pd
 import pydeck as pdk
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def _fresh_local_modules() -> None:
+    """Reload our own code (app/, recommender/) whenever any of its files changed since it was loaded.
+
+    Streamlit reloads a changed module but not the package that re-exports from it, so after a pull
+    `from recommender import UserInputs` could still return the old class (seen with prefer_states).
+    Dropping all of our modules from sys.modules when anything changed makes the imports below fresh."""
+    files = [*ROOT.glob("recommender/*.py"), *ROOT.glob("recommender/*.yaml"), *ROOT.glob("app/*.py")]
+    stamp = max((f.stat().st_mtime_ns for f in files), default=0)
+    if getattr(sys, "_case2_code_stamp", None) != stamp:
+        for name in [m for m in sys.modules if m in ("app", "recommender") or m.startswith(("app.", "recommender."))]:
+            del sys.modules[name]
+        sys._case2_code_stamp = stamp
+
+
+_fresh_local_modules()
 
 # Live preview pulls new code while the app runs. If a rerun lands mid-update (a file half written),
 # wait a moment and rerun instead of showing an error. Gives up after 3 tries so real bugs still surface.
