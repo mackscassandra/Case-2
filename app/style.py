@@ -304,6 +304,26 @@ h3 {{ font-size: 1.15rem !important; }}
 .st-key-mapcol [data-testid="stBaseButton-segmented_control"]:hover,
 .st-key-viewnav [data-testid="stBaseButton-segmented_control"]:hover {{ border-color: {FLAME} !important; background: rgba(255,177,98,.12) !important; }}
 
+/* ---------- card title / office tags / clickable card ---------- */
+.cs-metro {{ font-size: .74rem; color: {MUTED}; margin-top: .1rem; }}
+.cs-offices {{ display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }}
+.op {{ display: inline-flex; align-items: center; gap: .35rem; border-radius: 7px; padding: .16rem .5rem .16rem .4rem;
+       font-size: .76rem; background: color-mix(in srgb, var(--fc) 14%, #FBF8F2); border: 1px solid color-mix(in srgb, var(--fc) 45%, #FBF8F2); }}
+.op i {{ width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); }}
+.op b {{ font-weight: 700; color: {INK}; }}
+.op span {{ color: {MUTED}; }}
+.op.none {{ background: transparent; border: 1px dashed {LINE}; color: {MUTED}; }}
+[class*="st-key-sum_"] {{ position: relative; cursor: pointer; }}
+[class*="st-key-sum_"]:hover .cs-title {{ color: {RUST}; }}
+[class*="st-key-pick_"] {{ position: absolute !important; inset: 0 !important; width: 100% !important;
+                           height: 100% !important; z-index: 2; margin: 0 !important; }}
+[class*="st-key-pick_"] > div, [class*="st-key-pick_"] .stButton, [class*="st-key-pick_"] .stButton > div,
+[class*="st-key-pick_"] [data-testid="stTooltipHoverTarget"] {{ width: 100% !important; height: 100% !important; }}
+[class*="st-key-pick_"] button {{ width: 100% !important; height: 100% !important; opacity: 0; cursor: pointer; }}
+.st-key-firmnav {{ margin: -.3rem 0 .7rem; }}
+.st-key-firmnav [data-testid="stBaseButton-segmented_controlActive"] {{ background: {FLAME} !important; border-color: {FLAME} !important; }}
+.st-key-firmnav [data-testid="stBaseButton-segmented_controlActive"] * {{ color: {NAVY_DK} !important; font-weight: 700; }}
+
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
 """
@@ -359,7 +379,29 @@ def _bar(pct: int | None) -> str:
     return f'<div class="bar"><div class="{cls}" style="width:{max(pct, 3)}%"></div></div>'
 
 
-def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
+def metro_label(cbsa_name: str) -> tuple[str, str]:
+    """'Boston-Cambridge-Newton, MA-NH' -> ('Boston, MA', 'Boston–Cambridge–Newton metro area').
+    Census metro names list every principal city; the card title uses the first one and its state."""
+    cities, _, states = cbsa_name.partition(", ")
+    city = cities.split("-")[0].split("/")[0].replace("Urban ", "")
+    state = states.split("-")[0]
+    title = f"{city}, {state}" if state else city
+    sub = (cities.replace("-", "–") + " metro area") if ("-" in cities or "/" in cities) else "Metro area"
+    return title, sub
+
+
+def office_pills(offices: list[tuple[str, list[str]]]) -> str:
+    """One tag per firm in its color, naming its office(s): 'Deloitte · Boston', 'EY · 3 offices'."""
+    out = []
+    for firm, names in offices:
+        color = FIRM_DOT.get(firm, MUTED)
+        where = names[0] if len(names) == 1 else (" & ".join(names) if len(names) == 2 else f"{len(names)} offices")
+        out.append(f'<span class="op" style="--fc:{color}"><i></i><b>{html.escape(firm)}</b>'
+                   f'<span>{html.escape(where)}</span></span>')
+    return "".join(out) or '<span class="op none">No offices for your firms</span>'
+
+
+def card_summary(rank: int, name: str, score: int, firms: list[tuple[str, list[str]]], line: str,
                  stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool,
                  rank_pct: float | None = None) -> None:
     """The always-visible part of a metro card: rank, name, offices, 3 numbers, top-3 priority bars, match ring."""
@@ -369,15 +411,15 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
     ring_color = {"good": GOOD, "mid": MID, "bad": BAD}[tone]
     ring_tip = ("Match score: how well this city fits your priorities (0–100)"
                 + (f"; higher than {rank_pct:.0f}% of Big 4 office metros" if rank_pct is not None else ""))
-    firm_html = "".join(f'<span class="fd"><i style="background:{FIRM_DOT.get(f, MUTED)}"></i>{html.escape(f)}</span>'
-                        for f in firms) or "No matching offices"
+    title, sub = metro_label(name)
     stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
                         for k, v, t in stats)
     bar_html = "".join(f'<div class="mb {tone_of(p)}"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
                        f'{_bar(p)}</div>' for k, p in bars)
     _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
-        f'<div class="cs-title">{html.escape(name)}{"<span class=star>★</span>" if saved else ""}</div>'
-        f'<div class="cs-sub">{firm_html}<span>· {html.escape(line)}</span></div>'
+        f'<div class="cs-title">{html.escape(title)}{"<span class=star>★</span>" if saved else ""}</div>'
+        f'<div class="cs-metro">{html.escape(sub)} · {html.escape(line)}</div>'
+        f'<div class="cs-offices">{office_pills(firms)}</div>'
         f'<div class="cs-stats">{stat_html}</div>'
         + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
            if bars else "")

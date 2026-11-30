@@ -9,6 +9,7 @@ Reads only data/processed and data/manual. Nothing the user enters is stored.
 """
 from __future__ import annotations
 
+import dataclasses
 import sys
 from pathlib import Path
 
@@ -94,6 +95,7 @@ ss.setdefault("saved", [])
 ss.setdefault("open", set())
 ss.setdefault("map_view", "This city")
 ss.setdefault("view", "Your matches")
+ss.setdefault("firm_tab", "All firms")
 A = ss["answers"]
 
 
@@ -242,7 +244,7 @@ def sidebar():
             names = metro_names()
             for code in list(ss["saved"]):
                 c1, c2 = st.columns([5, 1], vertical_alignment="center")
-                c1.button(names.get(code, code).split(",")[0].split("-")[0], key=f"opensaved_{code}", type="tertiary",
+                c1.button(style.metro_label(names.get(code, code))[0], key=f"opensaved_{code}", type="tertiary",
                           on_click=open_saved, args=(code,), help="Open in Saved results")
                 c2.button("×", key=f"unsave_{code}", on_click=toggle_save, args=(code,), help="Remove")
             st.button("Compare saved" if len(ss["saved"]) >= 2 else "Open saved",
@@ -298,7 +300,7 @@ def results_map(results: list[dict]):
         lat, lon = metro_center(r)
         code = r["metro"]["cbsa_code"]
         pins.append({"code": code, "rank": str(rank), "lat": lat, "lon": lon,
-                     "tip_title": f"#{rank} {r['metro']['cbsa_name']}",
+                     "tip_title": f"#{rank} {style.metro_label(r['metro']['cbsa_name'])[0]}",
                      "tip_detail": f"match {r['metro']['score']:.0f}/100" + (" · saved" if code in ss["saved"] else "")
                                    + " · click to open",
                      "line": [255, 177, 98] if code in ss["saved"] else [251, 248, 242]})
@@ -365,7 +367,7 @@ def map_panel(results: list[dict]):
         if sel in names:
             rank, r = names[sel]
             m = r["metro"]
-            style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match", "", rank_pct=score_rank_pct(sel))
+            style.map_caption(f"#{rank} {style.metro_label(m['cbsa_name'])[0]}", f"{m['score']:.0f} match", "", rank_pct=score_rank_pct(sel))
             if ss.get("map_view") == "This city":
                 firms = sorted(r["offices"]["firm"].dropna().unique()) if len(r["offices"]) else []
                 style.map_legend([("dot", style.FIRM_DOT.get(f, "#999"), f"{f} office") for f in firms]
@@ -385,17 +387,21 @@ def metro_card(rank: int, r: dict, line: str):
     fr = rows.loc[code] if code in rows.index else pd.Series(dtype=object)
     top = sorted([k for k, w in A["weights"].items() if w and k in METRIC], key=lambda k: -A["weights"][k])[:3]
     bars = [(labels[k], None if pd.isna(fr.get(f"pct_{k}")) else round(fr.get(f"pct_{k}"))) for k in top]
-    firms = sorted(offs["firm"].unique()) if len(offs) else []
+    firms = ([(f, list(dict.fromkeys(g["office_name"].dropna()))) for f, g in offs.groupby("firm", sort=True)]
+             if len(offs) else [])
+    stats = [("Real take-home", money(m["real_take_home"]),
+              "After-tax pay adjusted for local prices (BEA, US = 100). Shown for reference: salary, taxes and "
+              "cost of living are scored separately so none counts twice"),
+             ("After tax", money(m["net"]),
+              "After federal, state and local income tax and payroll taxes (2026 rules, single filer)"),
+             ("Salary", money(m["salary"]),
+              "Your expected salary, adjusted for how much accountants earn in this metro (BLS)")]
     with st.container(key=f"card{'_sel' if is_sel else ''}_{code}"):
-        style.card_summary(rank, m["cbsa_name"], round(m["score"]), firms, line,
-                           [("Real take-home", money(m["real_take_home"]),
-                             "After-tax pay adjusted for local prices (BEA, US = 100). Shown for reference: salary, taxes and "
-                             "cost of living are scored separately so none counts twice"),
-                            ("After tax", money(m["net"]),
-                             "After federal, state and local income tax and payroll taxes (2026 rules, single filer)"),
-                            ("Salary", money(m["salary"]),
-                             "Your expected salary, adjusted for how much accountants earn in this metro (BLS)")],
-                           bars, saved, score_rank_pct(code))
+        with st.container(key=f"sum_{code}"):
+            # invisible button stretched over the summary: clicking anywhere on it shows this city on the map
+            st.button(f"Show {m['cbsa_name']} on the map", key=f"pick_{code}", on_click=select, args=(code,))
+            style.card_summary(rank, m["cbsa_name"], round(m["score"]), firms, line, stats, bars, saved,
+                               score_rank_pct(code))
         with st.container(horizontal=True, gap="small"):
             st.button("Hide details" if is_open else "Show details", key=f"open_{code}", width="content",
                       icon=":material/expand_less:" if is_open else ":material/expand_more:",
@@ -599,6 +605,17 @@ def results_page():
     with st.container(key="viewnav"):
         toggle("View", ["Your matches", "Saved results"], "view",
                format_func=lambda v: f"{v} ({len(matches) if v == 'Your matches' else n_saved})")
+    firm = "All firms"
+    if ss["view"] == "Your matches" and len(A["firms"]) > 1:
+        options = ["All firms"] + [f for f in FIRMS if f in A["firms"]]
+        if ss.get("firm_tab") not in options:
+            ss["firm_tab"] = "All firms"
+        with st.container(key="firmnav"):
+            toggle("Firm", options, "firm_tab", format_func=lambda f: f if f == "All firms" else f"{f} only")
+        firm = ss["firm_tab"]
+        if firm != "All firms":   # same scoring, limited to cities where this firm has a matching office
+            matches = recommend(tables, dataclasses.replace(inputs, firms=(firm,)))
+            st.caption(f"Cities where {firm} has an office offering {A['service_line']}, ranked by your priorities.")
     results = saved if ss["view"] == "Saved results" else matches
     if not results:
         st.warning("No metros meet your must-haves. Loosen one in the sidebar." if ss["view"] == "Your matches"
