@@ -80,7 +80,7 @@ def polygons_only(geom):
 
 
 def local_crs(lat: float, lon: float) -> CRS:
-    """Equal-area projection centred on the metro, so distances and areas are accurate anywhere (also AK, HI, PR)."""
+    """Equal-area projection centred on the metro, so distances and areas are accurate anywhere (also AK, HI)."""
     return CRS.from_proj4(f"+proj=laea +lat_0={lat} +lon_0={lon} +datum=WGS84 +units=m +no_defs")
 
 
