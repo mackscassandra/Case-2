@@ -36,9 +36,12 @@ fi
     before=$(git rev-parse HEAD)
     git pull -q --ff-only origin ui >/dev/null 2>&1 || true
     if [ "$(git rev-parse HEAD)" != "$before" ]; then
+      # touch every changed Python file (not just the app) so Streamlit reloads scoring code too,
+      # then the app file last so the page reruns once everything is in place
+      git diff --name-only "$before" HEAD -- '*.py' | while read -r f; do [ -f "$f" ] && touch "$f"; done
       touch app/streamlit_app.py
-      if ! git diff --quiet "$before" HEAD -- .streamlit; then
-        echo ">>> Colors/fonts changed: close this window and double-click the launcher again to see them."
+      if ! git diff --quiet "$before" HEAD -- .streamlit recommender/criteria.yaml requirements.txt requirements-app.txt; then
+        echo ">>> Settings or packages changed: close this window and double-click the launcher again."
       fi
     fi
   done ) &
