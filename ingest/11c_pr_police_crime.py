@@ -10,7 +10,9 @@ Output: data/processed/pr_police_crime.parquet, one row per municipality for CRI
 county_fips (PR municipios are county-equivalents) so build_tables.py can treat each
 municipality like a reporting agency in the San Juan metro.
 """
+import re
 import sys
+import unicodedata
 import zipfile
 
 import pandas as pd
@@ -78,13 +80,77 @@ def inventory(files: dict[str, list]) -> str:
     return "\n".join(lines)
 
 
+COLS = ["asesinato", "violacion", "trata_humana", "robo", "agresion_agravada",
+        "escalamiento", "apropiacion_ilegal", "vehiculo_hurtado", "total"]
+VIOLENT = ["asesinato", "violacion", "robo", "agresion_agravada"]   # FBI: murder, rape, robbery, agg. assault
+PROPERTY = ["escalamiento", "apropiacion_ilegal", "vehiculo_hurtado"]  # burglary, larceny, vehicle theft
+ROW = re.compile(r"^([^\d|]+?)\s+((?:[\d.]+\s+){8}[\d.]+)\s*$")
+
+
+def norm(name: str) -> str:
+    """'MAYAGÜEZ' / 'Mayagüez Municipio' -> 'MAYAGUEZ' (accents and the word Municipio dropped)."""
+    s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", s.upper().replace("MUNICIPIO", "")).strip()
+
+
+def parse_text(text: str) -> pd.DataFrame:
+    """Rows of the 'Delitos Tipo I por Municipios' table ('1.154' = 1,154)."""
+    rows = []
+    for line in text.splitlines():
+        m = ROW.match(line.strip())
+        if m:
+            nums = [int(x.replace(".", "")) for x in m.group(2).split()]
+            rows.append([m.group(1).strip(), *nums])
+    return pd.DataFrame(rows, columns=["municipio", *COLS])
+
+
+def year_table(files: dict[str, list]) -> pd.DataFrame:
+    """Full-year table: December's municipio report covers 01/01 to 31/12."""
+    import pdfplumber
+    dec = [p for p in files[f"{CRIME_YEAR}-12"] if p.suffix.lower() == ".pdf" and "unicip" in p.name]
+    if len(dec) != 1:
+        raise SystemExit(f"expected one December municipio PDF, found {[p.name for p in dec]}")
+    with pdfplumber.open(dec[0]) as pdf:
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    if f"01/01/{CRIME_YEAR}" not in text or f"31/12/{CRIME_YEAR}" not in text:
+        raise SystemExit("December report does not cover the full year")
+    return parse_text(text)
+
+
 def main():
     files = fetch()
     if "--inventory" in sys.argv:
         (PROCESSED / "pr_police_inventory.txt").write_text(inventory(files))
         print("  wrote data/processed/pr_police_inventory.txt")
         return
-    raise SystemExit("parser not written yet: run with --inventory first")
+    t = year_table(files)
+    total = t[t["municipio"].str.upper() == "TOTAL"]
+    t = t[t["municipio"].str.upper() != "TOTAL"].copy()
+    # Checks: each row's TOTAL equals its parts, and the rows add up to the island total.
+    bad = t[t[COLS[:-1]].sum(axis=1) != t["total"]]
+    if len(bad) or len(total) != 1 or t["total"].sum() != int(total["total"].iloc[0]):
+        raise SystemExit(f"parse check failed: {len(bad)} rows don't add up; total row {len(total)}")
+
+    import geopandas as gpd
+    county = gpd.read_parquet(PROCESSED / "geo_county.parquet")
+    pr = county[county["state"] == "PR"][["county_fips", "county_name"]].copy()
+    pr["key"] = pr["county_name"].map(norm)
+    t["key"] = t["municipio"].map(norm)
+    t = t.merge(pr[["key", "county_fips"]], on="key", how="left")
+    missing = t[t["county_fips"].isna()]["municipio"].tolist()
+    if missing or len(t) != 78:
+        raise SystemExit(f"{len(t)} municipios parsed; unmatched: {missing}")
+
+    t["violent_count"] = t[VIOLENT].sum(axis=1)
+    t["property_count"] = t[PROPERTY].sum(axis=1)
+    t["crime_year"] = CRIME_YEAR
+    t["source"] = "Policía de Puerto Rico, Delitos Tipo I por municipio (estadisticas.pr.gov)"
+    out = t[["county_fips", "municipio", "violent_count", "property_count", *COLS, "crime_year", "source"]]
+    print(f"  {len(out)} municipios, {int(out['violent_count'].sum()):,} violent and "
+          f"{int(out['property_count'].sum()):,} property crimes in {CRIME_YEAR}")
+    print(out[out["municipio"].map(norm).isin(["SAN JUAN", "BAYAMON", "CAROLINA", "GUAYNABO"])]
+          [["municipio", "county_fips", "violent_count", "property_count"]].to_string(index=False))
+    save(out, "pr_police_crime")
 
 
 if __name__ == "__main__":

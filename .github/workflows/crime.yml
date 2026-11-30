@@ -13,7 +13,6 @@ on:
     paths:
       - "ingest/11b_fbi_crime_fallback.py"
       - "ingest/11c_pr_police_crime.py"
-      - "ingest/11d_fdle_fibrs.py"
       - ".github/workflows/crime.yml"
   workflow_dispatch:
 
@@ -50,7 +49,6 @@ jobs:
           path: |
             data/raw/fbi_fallback
             data/raw/pr_police
-            data/raw/fdle
           key: crime-raw-${{ github.run_id }}
           restore-keys: crime-raw-
 
@@ -75,18 +73,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           cd ingest
-          python 11c_pr_police_crime.py --inventory 2>&1 | tee -a ../data/processed/crime_run_log.txt
           python 11c_pr_police_crime.py 2>&1 | tee -a ../data/processed/crime_run_log.txt
-
-      - name: Florida FDLE (11d)
-        id: fdle
-        continue-on-error: true
-        env:
-          PYTHONUNBUFFERED: "1"
-        run: |
-          cd ingest
-          python 11d_fdle_fibrs.py --inventory 2>&1 | tee -a ../data/processed/crime_run_log.txt
-          python 11d_fdle_fibrs.py 2>&1 | tee -a ../data/processed/crime_run_log.txt
 
       - name: Commit results to this branch
         if: always()
@@ -94,8 +81,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Add each output that exists (one missing path would make a single `git add` add nothing).
-          for f in data/processed/crime_run_log.txt data/processed/pr_police_inventory.txt \
-                   data/processed/fdle_inventory.txt data/processed/fdle_fibrs_agency.parquet \
+          for f in data/processed/crime_run_log.txt \
                    data/processed/fbi_crime_fallback.parquet data/processed/pr_police_crime.parquet; do
             if [ -f "$f" ]; then git add -f "$f"; else echo "not produced: $f"; fi
           done
