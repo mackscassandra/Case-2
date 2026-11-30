@@ -59,6 +59,14 @@ def inventory(files: dict[str, list]) -> str:
             if month not in ("2025-01", "2025-12"):
                 continue                       # two months are enough to see the layout
             try:
+                if p.suffix.lower() == ".pdf" and "unicip" in p.name:
+                    import pdfplumber
+                    with pdfplumber.open(p) as pdf:
+                        lines.append(f"--- {len(pdf.pages)} pages")
+                        for i, page in enumerate(pdf.pages[:3]):
+                            lines += [f"--- page {i + 1} text", (page.extract_text() or "")[:6000]]
+                            for t in page.extract_tables()[:2]:
+                                lines += [f"--- page {i + 1} table", "\n".join(" | ".join(map(str, r)) for r in t[:60])]
                 if p.suffix.lower() in (".xlsx", ".xls"):
                     for sheet, df in pd.read_excel(p, sheet_name=None, header=None, nrows=40).items():
                         lines += [f"--- sheet {sheet!r} shape~{df.shape}", df.to_string(max_cols=30)]
