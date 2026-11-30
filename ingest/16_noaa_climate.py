@@ -1,7 +1,7 @@
 """NOAA 1991-2020 Climate Normals for every city with a Big 4 office.
 
 Each office city is matched to the nearest NOAA first-order weather station
-(USW... IDs, mostly airports; RQW... in Puerto Rico) with complete 30-year
+(USW... IDs, mostly airports) with complete 30-year
 temperature and precipitation normals; if the nearest lacks a value, the next
 nearest is tried (up to 6). Many airports don't record snowfall or rainy days, so
 those two gaps are filled from the nearest station of any network within 30 miles
@@ -70,7 +70,7 @@ def main():
     off["lat"], off["lon"] = off["lat"].astype(float), off["lon"].astype(float)
     cities = off.groupby(["city", "state", "cbsa_code"], as_index=False)[["lat", "lon"]].mean()
     inv = inventory()
-    first_order = inv[inv["station_id"].str[:3].isin(["USW", "RQW"])].copy()
+    first_order = inv[inv["station_id"].str[:3].isin(["USW"])].copy()
 
     rows = []
     for c in cities.itertuples():

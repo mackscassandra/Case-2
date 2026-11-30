@@ -24,7 +24,7 @@ automated access, so the web service is the practical route. The step records th
 
 ## Method
 1. For each metro, take its office cities' coordinates and a 30-mile circle around each (one equal-area
-   projection per metro, so distances are right in Alaska, Hawaii and Puerto Rico too).
+   projection per metro, so distances are right in Alaska and Hawaii too).
 2. Keep only the land: clip the circles to the Census shoreline-clipped county boundaries, so coastal
    metros are not penalized for ocean (Honolulu has 608 sq mi of land in its circle, not 2,827).
 3. Fetch the PAD-US polygons that meet the circle, merge overlapping polygons so nothing is counted twice,
