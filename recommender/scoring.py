@@ -29,13 +29,16 @@ def _rate(v) -> float:
 
 
 def local_rates_by_cbsa(local_taxes: pd.DataFrame, offices: pd.DataFrame) -> pd.Series:
-    """Resident local income tax rate (decimal) per cbsa_code.
+    """Resident local income tax rate (decimal), indexed by (cbsa_code, state).
+
+    The state is part of the key so a city tax (e.g. NYC) is never applied to offices the
+    city's tax does not cover (e.g. the New Jersey side of the New York metro).
 
     Rows with a blank cbsa_code are matched to a metro through the office list (same
     city + state). Assumes the user lives in the city where the office is.
     """
     if local_taxes is None or local_taxes.empty:
-        return pd.Series(dtype=float)
+        return pd.Series(dtype=float, index=pd.MultiIndex.from_arrays([[], []], names=["cbsa_code", "state"]))
     lt = local_taxes.copy()
     lt["r"] = lt["resident_rate"].map(_rate)
     if "cbsa_code" not in lt:
@@ -46,7 +49,8 @@ def local_rates_by_cbsa(local_taxes: pd.DataFrame, offices: pd.DataFrame) -> pd.
     keys = lt["city"].astype(str).str.lower().str.strip() + "|" + lt["state"].astype(str).str.upper()
     lt["cbsa_code"] = lt["cbsa_code"].where(lt["cbsa_code"].notna() & lt["cbsa_code"].astype(str).str.strip().ne(""),
                                             keys.map(city_cbsa))
-    return lt.dropna(subset=["cbsa_code"]).groupby("cbsa_code")["r"].max()
+    lt["state"] = lt["state"].astype(str).str.upper()
+    return lt.dropna(subset=["cbsa_code"]).groupby(["cbsa_code", "state"])["r"].max()
 
 
 def principal_state(cbsa_name: str) -> str | None:
@@ -54,6 +58,39 @@ def principal_state(cbsa_name: str) -> str | None:
     if not isinstance(cbsa_name, str) or "," not in cbsa_name:
         return None
     return cbsa_name.rsplit(",", 1)[1].strip().split("-")[0][:2]
+
+
+def wage_taxed(state, state_taxes: pd.DataFrame):
+    """True / False if the state's wage-income-tax flag is known, None if the state is unknown."""
+    st = state_taxes.set_index("state")["has_wage_income_tax"].astype("string").str.upper()
+    v = st.get(state)
+    return None if v is None or pd.isna(v) else v == "Y"
+
+
+def states_allowed(states: pd.Series, inputs: UserInputs, state_taxes: pd.DataFrame) -> pd.Series:
+    """Which offices' states pass the user's state must-haves.
+
+    "No state income tax" keeps only states known to have none: an unknown state is not
+    assumed to be tax-free.
+    """
+    ok = pd.Series(True, index=states.index)
+    if inputs.exclude_states:
+        ok &= ~states.isin(inputs.exclude_states)
+    if inputs.no_state_income_tax:
+        ok &= states.map(lambda s: wage_taxed(s, state_taxes) is False)
+    return ok
+
+
+def tax_state(off: pd.DataFrame, metro: pd.DataFrame) -> pd.Series:
+    """State whose income tax a metro's take-home uses: where most of its eligible offices
+    are (ties go to the metro's first-listed state, then alphabetical)."""
+    first = metro.set_index("cbsa_code")["cbsa_name"].map(principal_state)
+    out = {}
+    for cbsa, g in off.dropna(subset=["cbsa_code", "state"]).groupby("cbsa_code"):
+        counts = g["state"].value_counts()
+        top = sorted(counts[counts == counts.max()].index)
+        out[cbsa] = first.get(cbsa) if first.get(cbsa) in top else top[0]
+    return pd.Series(out, dtype=object)
 
 
 def miles_between(lat1, lon1, lat2, lon2):
@@ -98,13 +135,19 @@ def prepare_metros(metro: pd.DataFrame, offices: pd.DataFrame, state_taxes: pd.D
     off = off[offers_line(off, inputs.service_line).ne(False)]          # drop explicit "N" only
     m = metro[metro["cbsa_code"].isin(off["cbsa_code"].dropna().unique())].copy()
 
-    m["state"] = m["cbsa_name"].map(principal_state)
+    # Taxes follow the state where most of the metro's eligible offices are, not the
+    # metro's first-listed state (New York metro has NJ offices, Washington has VA offices).
+    m["state"] = m["cbsa_code"].map(tax_state(off, metro)).fillna(m["cbsa_name"].map(principal_state))
     st = state_taxes.set_index("state")
-    m["has_state_income_tax"] = m["state"].map(st["has_wage_income_tax"]).str.upper().eq("Y")
+    m["has_state_income_tax"] = m["state"].map(lambda s: wage_taxed(s, state_taxes))
+    # Offices that pass the user's state must-haves; metros with none are dropped later.
+    off["state_ok"] = states_allowed(off["state"], inputs, state_taxes)
+    m["n_offices_allowed"] = m["cbsa_code"].map(off[off["state_ok"]].groupby("cbsa_code").size()).fillna(0).astype(int)
     m["state_rate"] = [0.0 if s in st.index and str(st.at[s, "has_wage_income_tax"]).upper() == "N"
                        else _rate(st.at[s, "income_tax_rate_at_75k"]) if s in st.index else math.nan
                        for s in m["state"]]
-    m["local_rate"] = m["cbsa_code"].map(local_rates_by_cbsa(local_taxes, offices)).fillna(0.0)
+    local = local_rates_by_cbsa(local_taxes, offices)
+    m["local_rate"] = [local.get((c, s), 0.0) for c, s in zip(m["cbsa_code"], m["state"])]
 
     base = base_salary(inputs, salary_base)
     mult = m["wage_multiplier"] if "wage_multiplier" in m else pd.Series(np.nan, index=m.index)
@@ -129,12 +172,8 @@ def prepare_metros(metro: pd.DataFrame, offices: pd.DataFrame, state_taxes: pd.D
 
 
 def filter_metros(m: pd.DataFrame, inputs: UserInputs) -> pd.DataFrame:
-    keep = pd.Series(True, index=m.index)
-    if inputs.no_state_income_tax:
-        keep &= ~m["has_state_income_tax"].fillna(True)
-    if inputs.exclude_states:
-        keep &= ~m["state"].isin(inputs.exclude_states)
-    return m[keep]
+    """Keep metros with at least one eligible office in a state that passes the must-haves."""
+    return m[m["n_offices_allowed"] > 0]
 
 
 # ----------------------------------------------------------------- generic scorer
@@ -199,8 +238,11 @@ def score_all_metros(metro, offices, state_taxes, local_taxes, salary_base, inpu
     return score_table(m, "metro", inputs) if len(m) else m
 
 
-def rank_offices(offices, cbsa_code: str, metro_row: pd.Series, salary_base, inputs: UserInputs) -> pd.DataFrame:
+def rank_offices(offices, cbsa_code: str, metro_row: pd.Series, salary_base, inputs: UserInputs,
+                 state_taxes: pd.DataFrame | None = None) -> pd.DataFrame:
     off = offices[(offices["cbsa_code"] == cbsa_code) & offices["firm"].isin(inputs.firms)].copy()
+    if state_taxes is not None:      # drop offices in states the user ruled out
+        off = off[states_allowed(off["state"], inputs, state_taxes)]
     off["offers_line"] = offers_line(off, inputs.service_line)
     off = off[off["offers_line"].ne(False)]
     mult = metro_row.get("wage_multiplier", np.nan)
@@ -233,7 +275,8 @@ def recommend(tables: dict[str, pd.DataFrame], inputs: UserInputs) -> list[dict]
                           tables.get("state_income_tax"))
     results = []
     for _, row in metros.iterrows():
-        offs = rank_offices(tables["offices"], row["cbsa_code"], row, tables["salary_base"], inputs)
+        offs = rank_offices(tables["offices"], row["cbsa_code"], row, tables["salary_base"], inputs,
+                            tables["state_taxes"])
         zips = pd.DataFrame()
         if len(offs) and "zip" in tables:
             o = offs.iloc[0]
