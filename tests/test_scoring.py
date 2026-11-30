@@ -191,3 +191,26 @@ def test_unknown_state_is_not_treated_as_tax_free(tables):
     m = score_metros(tables["metro"], offices, tables["state_taxes"], tables["local_taxes"],
                      tables["salary_base"], UserInputs(weights={"pay": 5}, no_state_income_tax=True))
     assert "12420" not in set(m["cbsa_code"])
+
+
+# ---- preferred states: shown first, never filtered, scores unchanged ----
+def test_preferred_state_metros_always_shown_first(tables):
+    base = UserInputs(weights={"pay": 5}, salary=80000, top_n_metros=1)
+    top_only = score_metros(tables["metro"], tables["offices"], tables["state_taxes"], tables["local_taxes"],
+                            tables["salary_base"], base)
+    pick = UserInputs(weights={"pay": 5}, salary=80000, top_n_metros=1, prefer_states=("TX",))
+    m = score_metros(tables["metro"], tables["offices"], tables["state_taxes"], tables["local_taxes"],
+                     tables["salary_base"], pick)
+    assert m.iloc[0]["cbsa_code"] == "12420"                          # Austin (TX) listed first
+    assert set(top_only["cbsa_code"]) <= set(m["cbsa_code"])           # the normal top match is still shown
+    assert len(m) >= 1 + 1                                             # plus at least one other match
+    full = score_metros(tables["metro"], tables["offices"], tables["state_taxes"], tables["local_taxes"],
+                        tables["salary_base"], UserInputs(weights={"pay": 5}, salary=80000, top_n_metros=50))
+    assert m.set_index("cbsa_code")["score"].to_dict().items() <= full.set_index("cbsa_code")["score"].to_dict().items()
+
+
+def test_excluded_state_beats_preferred(tables):
+    inp = UserInputs(weights={"pay": 5}, salary=80000, prefer_states=("TX",), exclude_states=("TX",))
+    m = score_metros(tables["metro"], tables["offices"], tables["state_taxes"], tables["local_taxes"],
+                     tables["salary_base"], inp)
+    assert "12420" not in set(m["cbsa_code"])
