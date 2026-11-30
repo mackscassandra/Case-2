@@ -13,6 +13,7 @@ STEPS = [
     "01_geography.py", "01b_offices.py", "02_census_acs.py", "03_bea_rpp.py", "04_bls_oews.py",
     "05_zillow.py", "06_elections.py", "08_epa_walkability.py",
     "09_osm_amenities.py", "10_google_places_cafes.py", "11_fbi_crime.py",
+    "11b_fbi_crime_fallback.py", "11c_pr_police_crime.py", "11d_fdle_fibrs.py",
     "12_census_offices.py", "16_noaa_climate.py", "17_census_offices_county.py", "20_public_land.py",
     "build_tables.py",
 ]
