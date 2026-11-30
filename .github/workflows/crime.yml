@@ -81,8 +81,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f data/processed/crime_run_log.txt data/processed/pr_police_inventory.txt \
-            data/processed/fbi_crime_fallback.* data/processed/pr_police_crime.* 2>/dev/null || true
+          # Add each output that exists (one missing path would make a single `git add` add nothing).
+          for f in data/processed/crime_run_log.txt data/processed/pr_police_inventory.txt \
+                   data/processed/fbi_crime_fallback.parquet data/processed/pr_police_crime.parquet; do
+            if [ -f "$f" ]; then git add -f "$f"; else echo "not produced: $f"; fi
+          done
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
