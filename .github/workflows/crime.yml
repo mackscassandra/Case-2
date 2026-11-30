@@ -1,0 +1,92 @@
+name: Fill crime gaps
+
+# Fills metros whose crime data was missing from the FBI pull (11_fbi_crime.py, 2024):
+#   11b  FBI, earlier years, for agencies that reported nothing or only part of 2024
+#        (needs the FBI_API_KEY repository secret)
+#   11c  Puerto Rico Police Type I crimes by municipality (San Juan metro)
+# Runs on pushes to crime-* branches (or by hand) and commits the outputs to that branch,
+# never main (protected): merge via pull request.
+
+on:
+  push:
+    branches: ["crime-*"]
+    paths:
+      - "ingest/11b_fbi_crime_fallback.py"
+      - "ingest/11c_pr_police_crime.py"
+      - ".github/workflows/crime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  crime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Refuse to run on main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::main is protected; run this on a crime-* branch and merge by pull request."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore downloads from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/raw/fbi_fallback
+            data/raw/pr_police
+          key: crime-raw-${{ github.run_id }}
+          restore-keys: crime-raw-
+
+      - name: FBI earlier years (11b)
+        id: fbi
+        continue-on-error: true
+        env:
+          FBI_API_KEY: ${{ secrets.FBI_API_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          if [ -z "$FBI_API_KEY" ]; then
+            echo "::error::Add the FBI_API_KEY repository secret (Settings -> Secrets and variables -> Actions)."
+            echo "FBI_API_KEY secret is not set" > data/processed/crime_run_log.txt
+            exit 1
+          fi
+          cd ingest && python 11b_fbi_crime_fallback.py 2>&1 | tee ../data/processed/crime_run_log.txt
+
+      - name: Puerto Rico Police (11c)
+        id: pr
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          cd ingest
+          python 11c_pr_police_crime.py --inventory 2>&1 | tee -a ../data/processed/crime_run_log.txt
+          python 11c_pr_police_crime.py 2>&1 | tee -a ../data/processed/crime_run_log.txt
+
+      - name: Commit results to this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/processed/crime_run_log.txt data/processed/pr_police_inventory.txt \
+            data/processed/fbi_crime_fallback.* data/processed/pr_police_crime.* 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Crime gap fill: FBI earlier years + Puerto Rico Police ($(date -u +%Y-%m-%d))"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
