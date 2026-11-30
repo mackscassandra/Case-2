@@ -9,6 +9,7 @@ Reads only data/processed and data/manual. Nothing the user enters is stored.
 """
 from __future__ import annotations
 
+import dataclasses
 import sys
 from pathlib import Path
 
@@ -24,8 +25,8 @@ try:
     from app.demo_data import demo_tables  # noqa: E402
     from app import style  # noqa: E402
     from app.map_labels import office_tips, zip_tips  # noqa: E402
-    from recommender import UserInputs, load_tables, recommend  # noqa: E402
-    from recommender.compare import METRIC, compare_metros, compare_summary  # noqa: E402
+    from recommender import UserInputs, load_tables, recommend, recommend_codes  # noqa: E402
+    from recommender.compare import METRIC, compare_metros, compare_summary, compare_writeup  # noqa: E402
     from recommender.criteria import available_categories, load_criteria  # noqa: E402
     from recommender.schemas import FIRMS, SERVICE_LINES  # noqa: E402
     st.session_state["_import_retries"] = 0
@@ -46,22 +47,33 @@ st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="🗺�
 style.inject()
 
 FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230, 0], "KPMG": [0, 51, 141]}
-DEFAULT_WEIGHTS = {"pay": 4, "cost_of_living": 3, "taxes": 3, "safety": 3, "housing": 3, "commute": 3,
-                   "walkability": 2}
+# Priority scale: every priority starts in the middle (3) so the user sets their own emphasis.
+LEVELS = {1: "Not important", 2: "Nice to have", 3: "Matters", 4: "Important", 5: "Top priority"}
+DEFAULT_LEVEL = 3
 TOP_N = 8                                         # compact cards make room for more matches
-MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 15, 15   # hobby data only covers ZIPs within 15 mi of an office
+MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 30, 15   # rent/walkability go to 30 mi; parks/cafés/bars data stops at 15
+OSM_MILES = 15
 
 
 # ------------------------------------------------------------------ data
-@st.cache_data(show_spinner="Loading data...")
-def get_tables() -> tuple[dict[str, pd.DataFrame], bool]:
+def _data_stamp() -> tuple:
+    """Names + modification times of the processed data and manual files. Passed to get_tables so the
+    cached tables reload by themselves when a pull brings new data (e.g. a teammate's crime fix)."""
+    from recommender.data import PROCESSED
+    files = sorted(PROCESSED.glob("*.parquet")) + sorted((PROCESSED.parent / "manual").glob("*.csv"))
+    return tuple((f.name, f.stat().st_mtime_ns) for f in files)
+
+
+@st.cache_data(show_spinner="Loading data...", max_entries=1)
+def get_tables(stamp: tuple = ()) -> tuple[dict[str, pd.DataFrame], bool]:
     try:
         return load_tables(), False
     except FileNotFoundError:
         return demo_tables(), True
 
 
-tables, using_demo = get_tables()
+DATA_STAMP = _data_stamp()
+tables, using_demo = get_tables(DATA_STAMP)
 labels, crits = load_criteria()
 have = available_categories(crits, tables)
 def _metro_cols(cat: str) -> list[str]:
@@ -81,7 +93,7 @@ STATES = sorted(tables["offices"]["state"].dropna().unique())
 # ------------------------------------------------------------------ answers (session state)
 def default_answers() -> dict:
     return {"service_line": SERVICE_LINES[0], "firms": list(FIRMS), "salary": 80_000,
-            "weights": {k: DEFAULT_WEIGHTS.get(k, 0) for k in city_cats + hood_cats},
+            "weights": {k: DEFAULT_LEVEL for k in city_cats + hood_cats},
             "no_tax": False, "exclude": [], "max_rent": 0, "max_miles": MILES_DEFAULT}
 
 
@@ -91,6 +103,8 @@ ss.setdefault("answers", default_answers())
 ss.setdefault("saved", [])
 ss.setdefault("open", set())
 ss.setdefault("map_view", "This city")
+ss.setdefault("view", "Your matches")
+ss.setdefault("firm_tab", "All firms")
 A = ss["answers"]
 
 
@@ -114,17 +128,24 @@ def about_you(p: str):
              "pay level (BLS) to estimate what you'd earn there.")
 
 
+def priority(label: str, k: str, p: str) -> int:
+    """1-5 slider whose value reads as a level ("3 · Matters"), starting in the middle."""
+    v = int(A["weights"].get(k) or DEFAULT_LEVEL)
+    return st.select_slider(label, options=list(LEVELS), value=min(max(v, 1), 5), key=f"{p}w_{k}",
+                            format_func=lambda n: f"{n} · {LEVELS[n]}")
+
+
 def what_matters(p: str):
-    st.caption("0 = doesn't matter · 5 = very important")
+    style.level_legend(LEVELS)
     st.markdown("**The city**")
     for k in city_cats:
-        A["weights"][k] = st.slider(labels[k], 0, 5, int(A["weights"].get(k, 0)), key=f"{p}w_{k}")
+        A["weights"][k] = priority(labels[k], k, p)
     st.markdown("**The neighborhood**")
     if both_cats:
         st.caption(", ".join(labels[k] for k in both_cats) + " also shape which cities you see, using the "
                    "neighborhoods within 15 miles of each city's offices.")
     for k in hood_cats:
-        A["weights"][k] = st.slider(labels[k], 0, 5, int(A["weights"].get(k, 0)), key=f"{p}w_{k}")
+        A["weights"][k] = priority(labels[k], k, p)
 
 
 def must_haves(p: str):
@@ -134,6 +155,9 @@ def must_haves(p: str):
                                     key=f"{p}rent")
     A["max_miles"] = st.slider("Max distance from the office (miles)", MILES_MIN, MILES_MAX, int(A["max_miles"]),
                                key=f"{p}miles")
+    if A["max_miles"] > OSM_MILES:
+        st.caption(f"Parks, cafés and nightlife data covers areas within {OSM_MILES} miles of any Big 4 office. "
+                   "Farther out, those show as no data and count as average in the neighborhood fit.")
 
 
 # ------------------------------------------------------------------ questionnaire
@@ -176,12 +200,40 @@ def questionnaire():
 
 
 # ------------------------------------------------------------------ results
+def toggle(label: str, options: list[str], state_key: str, **kw):
+    """Segmented control whose choice lives in ss[state_key], not in the widget.
+
+    On Streamlit 1.50 a segmented control can come back as None after some reruns (seen after saving a
+    city), which flipped the map to "All matches". The widget gets its own key, is re-seeded from
+    ss[state_key] every run, and only a real (non-empty) click changes ss[state_key]."""
+    wkey = f"_w_{state_key}"
+    ss[wkey] = ss[state_key]
+
+    def _copy():
+        if ss.get(wkey) is not None:
+            ss[state_key] = ss[wkey]
+    st.segmented_control(label, options, key=wkey, on_change=_copy, label_visibility="collapsed", **kw)
+
+
+def save_and_select(code: str):
+    toggle_save(code)
+    ss["selected"] = code
+
+
 def toggle_save(code: str):
     ss["saved"] = [c for c in ss["saved"] if c != code] if code in ss["saved"] else ss["saved"] + [code]
 
 
+def open_saved(code: str | None = None):
+    """Switch to the Saved results view (optionally focusing one saved city on the map)."""
+    ss["view"] = "Saved results"
+    if code:
+        ss["selected"] = code
+        ss["map_view"] = "This city"
+
+
 @st.cache_data
-def metro_names() -> dict[str, str]:
+def metro_names(stamp: tuple = ()) -> dict[str, str]:
     m = tables["metro"]
     return dict(zip(m["cbsa_code"], m["cbsa_name"]))
 
@@ -197,17 +249,22 @@ def sidebar():
         with st.expander("Must-haves", icon=":material/checklist:"):
             must_haves("s_")
         if ss["saved"]:
-            st.header("Saved metros")
-            names = metro_names()
+            st.header(f"Saved results ({len(ss['saved'])})")
+            names = metro_names(DATA_STAMP)
             for code in list(ss["saved"]):
-                c1, c2 = st.columns([5, 1])
-                c1.write(names.get(code, code).split(",")[0])
+                c1, c2 = st.columns([5, 1], vertical_alignment="center")
+                c1.button(style.metro_label(names.get(code, code))[0], key=f"opensaved_{code}", type="tertiary",
+                          on_click=open_saved, args=(code,), help="Open in Saved results")
                 c2.button("×", key=f"unsave_{code}", on_click=toggle_save, args=(code,), help="Remove")
+            st.button("Compare saved" if len(ss["saved"]) >= 2 else "Open saved",
+                      key="open_saved_all", icon=":material/bookmarks:", width="stretch",
+                      on_click=open_saved, type="primary")
         st.divider()
         if st.button("Start over", width="stretch"):
             for k in [k for k in ss if k.startswith(("s_", "q_"))]:
                 del ss[k]
             ss["answers"], ss["saved"], ss["step"], ss["open"] = default_answers(), [], 1, set()
+            ss["view"] = "Your matches"
             ss.pop("selected", None)
             st.rerun()
 
@@ -231,20 +288,31 @@ def select(code: str, open_details: bool | None = None):
         ss["open"] = {c for c in ss["open"] if c != code} | ({code} if open_details else set())
 
 
+PIN_PX, PIN_SEL_PX = 9, 12     # map pins are fixed screen sizes (pixels) at every zoom
+
+
+def _fixed_px(px: int) -> dict:
+    """Make a ScatterplotLayer draw at exactly `px` pixels whatever the zoom or deck.gl version:
+    a tiny radius in meters, clamped up and down to the same pixel size."""
+    return {"get_radius": 1, "radius_min_pixels": px, "radius_max_pixels": px}
+
+
 def results_map(results: list[dict]):
-    """Small map that stays on screen: numbered pins for every match, the selected city zoomed
-    in with its offices and suggested ZIPs, saved cities ringed in gold."""
+    """The map beside the cards.
+
+    This city: only the selected city's offices (firm colors) and suggested neighborhoods (orange rings),
+    framed to fit them. All matches: one numbered pin per match (selected = rust, saved = orange ring).
+    Clicking a pin selects that city and switches to This city."""
     sel = ss.get("selected")
     pins = []
     for rank, r in enumerate(results, 1):
         lat, lon = metro_center(r)
         code = r["metro"]["cbsa_code"]
         pins.append({"code": code, "rank": str(rank), "lat": lat, "lon": lon,
-                     "tip_title": f"#{rank} {r['metro']['cbsa_name']}",
-                     "tip_detail": f"match {r['metro']['score']:.0f}/100" + (" · saved" if code in ss["saved"] else ""),
-                     "fill": [163, 81, 57] if code == sel else [44, 59, 77],
-                     "line": [255, 177, 98] if code in ss["saved"] else [251, 248, 242],
-                     "r": 15 if code == sel else 11})
+                     "tip_title": f"#{rank} {style.metro_label(r['metro']['cbsa_name'])[0]}",
+                     "tip_detail": f"match {r['metro']['score']:.0f}/100" + (" · saved" if code in ss["saved"] else "")
+                                   + " · click to open",
+                     "line": [255, 177, 98] if code in ss["saved"] else [251, 248, 242]})
     pins = pd.DataFrame(pins)
     layers = []
     zoomed = ss.get("map_view", "This city") == "This city" and sel in set(pins["code"])
@@ -252,71 +320,104 @@ def results_map(results: list[dict]):
         r = next(r for r in results if r["metro"]["cbsa_code"] == sel)
         if len(r["zips"]):
             zp = zip_tips(r["zips"].assign(metro=r["metro"]["cbsa_name"]))
-            layers.append(pdk.Layer("ScatterplotLayer", zp, get_position="[lon, lat]", get_fill_color=[255, 177, 98, 80],
-                                    get_line_color=[224, 138, 60], stroked=True, line_width_min_pixels=1.5,
-                                    get_radius=900, radius_min_pixels=5, pickable=True))
+            layers.append(pdk.Layer("ScatterplotLayer", zp, id="zips", get_position="[lon, lat]",
+                                    get_fill_color=[255, 177, 98, 90], get_line_color=[224, 138, 60], stroked=True,
+                                    line_width_min_pixels=2, pickable=True, **_fixed_px(8)))
         off = office_tips(r["offices"].dropna(subset=["lat", "lon"]).copy())
         off["color"] = off["firm"].map(FIRM_COLORS)
-        layers.append(pdk.Layer("ScatterplotLayer", off, get_position="[lon, lat]", get_fill_color="color",
-                                get_line_color=[47, 45, 42], stroked=True, line_width_min_pixels=1.5,
-                                get_radius=400, radius_min_pixels=7, pickable=True))
-        # fit the view to this city's offices + suggested ZIPs, never closer than a whole-metro view
+        layers.append(pdk.Layer("ScatterplotLayer", off, id="offices", get_position="[lon, lat]", get_fill_color="color",
+                                get_line_color=[27, 38, 50], stroked=True, line_width_min_pixels=2, pickable=True,
+                                **_fixed_px(8)))
+        # frame this city's offices + suggested ZIPs, never closer than a whole-metro view
         pts = pd.concat([r["offices"][["lat", "lon"]], r["zips"][["lat", "lon"]] if len(r["zips"]) else None]).dropna()
         view = pdk.data_utils.compute_view(pts[["lon", "lat"]], view_proportion=1)
         view.zoom = max(6.5, min(view.zoom - 1.2, 9.0))
     else:
-        view = pdk.ViewState(latitude=38.5, longitude=-96.0, zoom=2.9)
-    pin_layer = pins if not zoomed else pins[pins["code"] != sel]
-    layers += [pdk.Layer("ScatterplotLayer", pin_layer, get_position="[lon, lat]", get_fill_color="fill",
-                         get_line_color="line", stroked=True, line_width_min_pixels=2.5, radius_units="pixels",
-                         get_radius="r", pickable=True),
-               pdk.Layer("TextLayer", pin_layer, get_position="[lon, lat]", get_text="rank", get_size=12,
-                         get_color=[255, 255, 255], font_weight=700)]
-    st.pydeck_chart(pdk.Deck(layers=layers, map_style="light", initial_view_state=view,
-                             tooltip={"text": "{tip_title}\n{tip_detail}"}), height=340)
+        others, me = pins[pins["code"] != sel], pins[pins["code"] == sel]
+        for df, fill, px, lid in ((others, [44, 59, 77], PIN_PX, "pins"), (me, [163, 81, 57], PIN_SEL_PX, "pins_sel")):
+            layers += [pdk.Layer("ScatterplotLayer", df, id=lid, get_position="[lon, lat]", get_fill_color=fill,
+                                 get_line_color="line", stroked=True, line_width_min_pixels=2.5, pickable=True,
+                                 **_fixed_px(px)),
+                       pdk.Layer("TextLayer", df, id=f"{lid}_n", get_position="[lon, lat]", get_text="rank",
+                                 get_size=11, get_color=[255, 255, 255], font_weight=700)]
+        view = pdk.data_utils.compute_view(pins[["lon", "lat"]], view_proportion=1)   # frame every pin
+        view.zoom = max(1.5, min(view.zoom - 0.6, 6.0))
+    event = st.pydeck_chart(pdk.Deck(layers=layers, map_style="light", initial_view_state=view,
+                                     tooltip={"text": "{tip_title}\n{tip_detail}"}),
+                            height=340, on_select="rerun", selection_mode="single-object",
+                            key=f"map_{'city_' + str(sel) if zoomed else 'all'}")
+    _pin_clicked(event)
+
+
+def _pin_clicked(event):
+    """A click on a city pin (All matches view) selects that city and zooms to it."""
+    try:
+        objs = (event.selection or {}).get("objects") or {}
+    except AttributeError:
+        return
+    hit = (objs.get("pins") or objs.get("pins_sel") or [None])[0]
+    code = hit.get("code") if hit else None
+    if not code:                                   # nothing picked (or picked an empty spot): reset
+        ss["_pin_handled"] = None
+        return
+    if code != ss.get("_pin_handled"):             # act once per new click; the map remembers old picks
+        ss["_pin_handled"] = code
+        ss["selected"], ss["map_view"] = code, "This city"
+        st.rerun()
 
 
 def map_panel(results: list[dict]):
     with st.container(key="mapcol"):
-        names = {r["metro"]["cbsa_code"]: (i, r["metro"]) for i, r in enumerate(results, 1)}
+        names = {r["metro"]["cbsa_code"]: (i, r) for i, r in enumerate(results, 1)}
         sel = ss.get("selected")
-        st.segmented_control("Map view", ["This city", "All matches"], key="map_view",
-                                 label_visibility="collapsed", width="stretch")
+        toggle("Map view", ["This city", "All matches"], "map_view", width="stretch",
+               format_func=lambda v: (":material/location_city: " if v == "This city" else ":material/public: ") + v)
         results_map(results)
         if sel in names:
-            rank, m = names[sel]
-            style.map_caption(f"#{rank} {m['cbsa_name']}", f"{m['score']:.0f} match",
-                              "Big dots: offices (Deloitte green, PwC red, EY yellow, KPMG blue) · "
-                              "orange rings: suggested neighborhoods" if ss.get("map_view") == "This city" else
-                              "Numbered pins: your matches · rust: selected · orange ring: saved", rank_pct=score_rank_pct(sel))
+            rank, r = names[sel]
+            m = r["metro"]
+            style.map_caption(f"#{rank} {style.metro_label(m['cbsa_name'])[0]}", f"{m['score']:.0f} match", "", rank_pct=score_rank_pct(sel))
+            if ss.get("map_view") == "This city":
+                firms = sorted(r["offices"]["firm"].dropna().unique()) if len(r["offices"]) else []
+                style.map_legend([("dot", style.FIRM_DOT.get(f, "#999"), f"{f} office") for f in firms]
+                                 + [("ring", "#E08A3C", "Suggested neighborhood (ZIP)")])
+            else:
+                style.map_legend([("num", "#2C3B4D", "Your matches (number = rank)"),
+                                  ("num", "#A35139", "Selected city"),
+                                  ("ringnum", "#FFB162", "Saved"),
+                                  ("hint", "", "Click a pin to open that city")])
 
 
 def metro_card(rank: int, r: dict, line: str):
     m, offs, zips = r["metro"], r["offices"], r["zips"]
     code = m["cbsa_code"]
     is_sel, is_open, saved = code == ss.get("selected"), code in ss["open"], code in ss["saved"]
-    rows = factor_table(to_inputs(A))
+    rows = factor_table(to_inputs(A), DATA_STAMP)
     fr = rows.loc[code] if code in rows.index else pd.Series(dtype=object)
     top = sorted([k for k, w in A["weights"].items() if w and k in METRIC], key=lambda k: -A["weights"][k])[:3]
     bars = [(labels[k], None if pd.isna(fr.get(f"pct_{k}")) else round(fr.get(f"pct_{k}"))) for k in top]
-    firms = sorted(offs["firm"].unique()) if len(offs) else []
+    firms = ([(f, list(dict.fromkeys(g["office_name"].dropna()))) for f, g in offs.groupby("firm", sort=True)]
+             if len(offs) else [])
+    stats = [("Real take-home", money(m["real_take_home"]),
+              "After-tax pay adjusted for local prices (BEA, US = 100). Shown for reference: salary, taxes and "
+              "cost of living are scored separately so none counts twice"),
+             ("After tax", money(m["net"]),
+              "After federal, state and local income tax and payroll taxes (2026 rules, single filer)"),
+             ("Salary", money(m["salary"]),
+              "Your expected salary, adjusted for how much accountants earn in this metro (BLS)")]
     with st.container(key=f"card{'_sel' if is_sel else ''}_{code}"):
-        style.card_summary(rank, m["cbsa_name"], round(m["score"]), firms, line,
-                           [("Real take-home", money(m["real_take_home"]),
-                             "After-tax pay adjusted for local prices (BEA, US = 100). Shown for reference: salary, taxes and "
-                             "cost of living are scored separately so none counts twice"),
-                            ("After tax", money(m["net"]),
-                             "After federal, state and local income tax and payroll taxes (2026 rules, single filer)"),
-                            ("Salary", money(m["salary"]),
-                             "Your expected salary, adjusted for how much accountants earn in this metro (BLS)")],
-                           bars, saved, score_rank_pct(code))
+        with st.container(key=f"sum_{code}"):
+            # invisible button stretched over the summary: clicking anywhere on it shows this city on the map
+            st.button(f"Show {m['cbsa_name']} on the map", key=f"pick_{code}", on_click=select, args=(code,))
+            style.card_summary(rank, m["cbsa_name"], round(m["score"]), firms, line, stats, bars, saved,
+                               score_rank_pct(code))
         with st.container(horizontal=True, gap="small"):
             st.button("Hide details" if is_open else "Show details", key=f"open_{code}", width="content",
                       icon=":material/expand_less:" if is_open else ":material/expand_more:",
                       on_click=select, args=(code, not is_open), type="primary" if is_open else "secondary")
             st.button("On map", key=f"map_{code}", width="content", icon=":material/location_on:",
                       on_click=select, args=(code,), disabled=is_sel and ss.get("map_view") == "This city")
-            st.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=toggle_save, args=(code,),
+            st.button("★ Saved" if saved else "☆ Save", key=f"save_{code}", on_click=save_and_select, args=(code,),
                       width="content")
         if is_open:
             card_details(m, offs, zips, line, code)
@@ -336,7 +437,7 @@ def card_details(m, offs, zips, line, code):
 
 
 @st.cache_data(show_spinner=False)
-def factor_table(inputs: UserInputs) -> pd.DataFrame:
+def factor_table(inputs: UserInputs, stamp: tuple = ()) -> pd.DataFrame:
     """Every office metro's value on each factor, plus its percentile among all office metros."""
     codes = sorted(tables["offices"]["cbsa_code"].dropna().unique())
     rows = compare_metros(tables, inputs, codes)
@@ -359,12 +460,12 @@ def factor_table(inputs: UserInputs) -> pd.DataFrame:
 
 def score_rank_pct(code: str):
     """Where this metro's match score ranks among all office metros (0-100), for the ring color."""
-    rows = factor_table(to_inputs(A))
+    rows = factor_table(to_inputs(A), DATA_STAMP)
     return None if code not in rows.index or pd.isna(rows.at[code, "pct_score"]) else float(rows.at[code, "pct_score"])
 
 
 def factor_rows(code: str):
-    rows = factor_table(to_inputs(A))
+    rows = factor_table(to_inputs(A), DATA_STAMP)
     if code not in rows.index:
         st.caption("No factor data for this metro.")
         return
@@ -390,7 +491,7 @@ def factor_rows(code: str):
         extra.append(f"Summer high {r['summer_high_f']:.0f}°F · winter low {r['winter_low_f']:.0f}°F")
     st.caption(" · ".join(extra + ["Bars compare this metro with all Big 4 office metros. Rent is the median of ZIPs "
                                    "within 15 miles of the offices; walkability and amenities describe the better "
-                                   "neighborhoods there (75th percentile). Priorities set to 0 are hidden."]))
+                                   "neighborhoods there (75th percentile). Ordered by your priority."]))
 
 
 def offices_table(offs: pd.DataFrame, line: str):
@@ -408,13 +509,20 @@ HOOD_TILE = {   # category -> (Material icon, label, value formatter for a ZIP r
     "commute": ("commute", "to the office", lambda z: f"{z['miles_to_office']:.1f} mi"),
     "walkability": ("directions_walk", "walkability (of 20)",
                     lambda z: "n/a" if pd.isna(z.get("walk_index")) else f"{z['walk_index']:.1f}"),
-    "fitness_outdoors": ("park", "parks & gyms", lambda z: f"{int((z.get('n_park') or 0) + (z.get('n_gym') or 0))}"),
-    "food_coffee": ("local_cafe", "cafés & restaurants",
-                    lambda z: f"{int((z.get('n_cafe') or 0) + (z.get('n_restaurant') or 0))}"),
-    "nightlife": ("nightlife", "bars", lambda z: f"{int(z.get('n_bar') or 0)}"),
+    "fitness_outdoors": ("park", "parks & gyms", lambda z: count_text(z, "n_park", "n_gym")),
+    "food_coffee": ("local_cafe", "cafés & restaurants", lambda z: count_text(z, "n_cafe", "n_restaurant")),
+    "nightlife": ("nightlife", "bars", lambda z: count_text(z, "n_bar")),
     "young_professionals": ("groups", "aged 22–34", lambda z: pct_text(z.get("pct_age_22_34"))),
     "family": ("family_restroom", "households with kids", lambda z: pct_text(z.get("pct_hh_with_kids"))),
 }
+
+
+def count_text(z, *cols) -> str:
+    """Sum of OpenStreetMap counts, or 'n/a' where the ZIP is outside the 15-mile data area."""
+    vals = [z.get(c) for c in cols]
+    if all(v is None or pd.isna(v) for v in vals):
+        return "n/a"
+    return f"{int(sum(0 if v is None or pd.isna(v) else v for v in vals))}"
 
 
 def pct_text(v) -> str:
@@ -444,17 +552,19 @@ def hoods_table(offs: pd.DataFrame, zips: pd.DataFrame):
                 continue
             icon, lbl, fmt = HOOD_TILE[cat]
             sc = z.get(f"cat_{cat}")
-            state = "mid" if sc is None or pd.isna(sc) else ("good" if sc >= 67 else "bad" if sc <= 33 else "mid")
-            tiles.append((icon, fmt(z), lbl, state))
+            value = fmt(z)
+            if value == "n/a":
+                state = "na"                       # no data: don't show the median fill-in as "Average"
+            else:
+                state = "mid" if sc is None or pd.isna(sc) else ("good" if sc >= 67 else "bad" if sc <= 33 else "mid")
+            tiles.append((icon, value, lbl, state))
         cards.append(style.zip_card(i, z["zcta"], tiles, round(z["score"]) if ranked else None))
     style.rows(cards)
     if (zips.get("rent_source") is not None) and (zips["rent_source"] != "zillow").any():
         st.caption("* Rent estimated from Census data where Zillow has no reading.")
 
 
-def compare_view(inputs: UserInputs):
-    rows = compare_metros(tables, inputs, ss["saved"])
-    style.callout(compare_summary(rows, inputs))
+def compare_table(rows: pd.DataFrame, inputs: UserInputs):
     show = pd.DataFrame({
         "Match score": rows["score"].round(0).astype(int),
         "Estimated salary": rows["salary"].map(money),
@@ -482,20 +592,43 @@ def results_page():
     sidebar()
     inputs = to_inputs(A)
     firms = ", ".join(A["firms"]) if len(A["firms"]) < 4 else "All Big 4"
-    style.topbar("Your matches", [A["service_line"], firms, f"${A['salary']:,.0f} expected salary",
-                                  f"Within {A['max_miles']} mi of the office"])
+    n_saved = len(ss["saved"])
+    if ss.get("view") is None:                 # clicking the active option deselects it; keep a view
+        ss["view"] = "Your matches"
+    if ss["view"] == "Saved results" and not n_saved:
+        ss["view"] = "Your matches"
+    style.topbar(ss["view"], [A["service_line"], firms, f"${A['salary']:,.0f} expected salary",
+                              f"Within {A['max_miles']} mi of the office"])
     if using_demo:
         st.warning("Showing demo data: the data pipeline hasn't been built on this computer.")
     if not A["firms"]:
         st.info("Pick at least one firm in the sidebar.")
         return
     try:
-        results = recommend(tables, inputs)
+        matches = recommend(tables, inputs)
+        saved = recommend_codes(tables, inputs, ss["saved"]) if n_saved else []
     except ValueError as e:
         st.error(str(e))
         return
+
+    with st.container(key="viewnav"):
+        toggle("View", ["Your matches", "Saved results"], "view",
+               format_func=lambda v: f"{v} ({len(matches) if v == 'Your matches' else n_saved})")
+    firm = "All firms"
+    if ss["view"] == "Your matches" and len(A["firms"]) > 1:
+        options = ["All firms"] + [f for f in FIRMS if f in A["firms"]]
+        if ss.get("firm_tab") not in options:
+            ss["firm_tab"] = "All firms"
+        with st.container(key="firmnav"):
+            toggle("Firm", options, "firm_tab", format_func=lambda f: f if f == "All firms" else f"{f} only")
+        firm = ss["firm_tab"]
+        if firm != "All firms":   # same scoring, limited to cities where this firm has a matching office
+            matches = recommend(tables, dataclasses.replace(inputs, firms=(firm,)))
+            st.caption(f"Cities where {firm} has an office offering {A['service_line']}, ranked by your priorities.")
+    results = saved if ss["view"] == "Saved results" else matches
     if not results:
-        st.warning("No metros meet your must-haves. Loosen one in the sidebar.")
+        st.warning("No metros meet your must-haves. Loosen one in the sidebar." if ss["view"] == "Your matches"
+                   else "No saved cities yet. Tap ☆ Save on any match.")
         return
     codes = [r["metro"]["cbsa_code"] for r in results]
     if ss.get("selected") not in codes:
@@ -505,21 +638,31 @@ def results_page():
     with right:
         map_panel(results)
     with left:
-        n_saved = len(ss["saved"])
-        if n_saved >= 2:
-            tab_matches, tab_compare = st.tabs([f"Matches ({len(results)})", f"Compare saved ({n_saved})"])
+        if ss["view"] == "Saved results":
+            saved_view(inputs, results)
         else:
-            tab_matches, tab_compare = st.container(), None
-            st.caption(":material/bookmark: Save 2 or more cities to compare them side by side.")
-        with tab_matches:
+            if n_saved == 0:
+                st.caption(":material/bookmark: Save cities (☆ Save) to open them in Saved results and compare them.")
             for rank, r in enumerate(results, 1):
                 metro_card(rank, r, A["service_line"])
-        if tab_compare is not None:
-            with tab_compare:
-                compare_view(inputs)
 
     style.footer("Political data is never used in scoring. Data: Census ACS, BEA, BLS, FBI, EPA, Zillow, "
                  "OpenStreetMap contributors, NOAA, Dewey/WageScape, PolicyEngine. Your answers are not saved.")
+
+
+def saved_view(inputs: UserInputs, results: list[dict]):
+    """Saved cities: a written comparison (2+), the side-by-side numbers, then each saved city's card."""
+    if len(results) >= 2:
+        rows = compare_metros(tables, inputs, ss["saved"])
+        with st.container(key="compare_card"):
+            style.writeup(compare_writeup(rows, inputs), compare_summary(rows, inputs)[1:])
+            with st.expander("Side-by-side numbers", icon=":material/table_chart:"):
+                compare_table(rows, inputs)
+    else:
+        st.caption(":material/compare_arrows: Save one more city to see a written comparison.")
+    ranked = sorted(results, key=lambda r: -r["metro"]["score"])
+    for rank, r in enumerate(ranked, 1):
+        metro_card(rank, r, A["service_line"])
 
 
 if ss["step"] == "results":

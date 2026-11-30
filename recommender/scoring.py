@@ -273,13 +273,26 @@ def recommend(tables: dict[str, pd.DataFrame], inputs: UserInputs) -> list[dict]
     metros = score_metros(tables["metro"], tables["offices"], tables["state_taxes"],
                           tables["local_taxes"], tables["salary_base"], inputs,
                           tables.get("state_income_tax"))
-    results = []
-    for _, row in metros.iterrows():
-        offs = rank_offices(tables["offices"], row["cbsa_code"], row, tables["salary_base"], inputs,
-                            tables["state_taxes"])
-        zips = pd.DataFrame()
-        if len(offs) and "zip" in tables:
-            o = offs.iloc[0]
-            zips = score_zips(tables["zip"], row["cbsa_code"], float(o["lat"]), float(o["lon"]), inputs)
-        results.append({"metro": row, "offices": offs, "zips": zips})
-    return results
+    return [_result(tables, row, inputs) for _, row in metros.iterrows()]
+
+
+def _result(tables: dict[str, pd.DataFrame], row: pd.Series, inputs: UserInputs) -> dict:
+    """One metro's full result: the scored row, its ranked offices and top ZIPs near the best office."""
+    offs = rank_offices(tables["offices"], row["cbsa_code"], row, tables["salary_base"], inputs,
+                        tables["state_taxes"])
+    zips = pd.DataFrame()
+    if len(offs) and "zip" in tables:
+        o = offs.iloc[0]
+        zips = score_zips(tables["zip"], row["cbsa_code"], float(o["lat"]), float(o["lon"]), inputs)
+    return {"metro": row, "offices": offs, "zips": zips}
+
+
+def recommend_codes(tables: dict[str, pd.DataFrame], inputs: UserInputs, codes: list[str]) -> list[dict]:
+    """Full results for specific metros (e.g. the user's saved ones), in the order given.
+
+    Scores come from the same all-metro scoring as the ranking, but must-have filters are NOT applied:
+    a saved metro stays visible even if a later edit would filter it out."""
+    allm = score_all_metros(tables["metro"], tables["offices"], tables["state_taxes"], tables["local_taxes"],
+                            tables["salary_base"], inputs, tables.get("state_income_tax"))
+    by_code = allm.set_index("cbsa_code", drop=False)
+    return [_result(tables, by_code.loc[c], inputs) for c in codes if c in by_code.index]

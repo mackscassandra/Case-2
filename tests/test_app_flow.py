@@ -18,10 +18,12 @@ def test_full_flow():
         assert not at.exception
     cards = [b for b in at.button if b.label == "☆ Save"]
     assert 1 <= len(cards) <= 8
-    assert not [t for t in at.tabs if t.label.startswith("Compare")]   # no compare tab before 2 saves
     for _ in range(2):
         [b for b in at.button if b.label == "☆ Save"][0].click().run()
-    labels = [t.label for t in at.tabs]
-    assert labels[0].startswith("Matches") and "Compare saved (2)" in labels
+    assert not at.exception
+    [b for b in at.sidebar.button if b.label in ("Compare saved", "Open saved")][0].click().run()
+    assert not at.exception
+    assert len([b for b in at.button if b.label == "★ Saved"]) == 2       # only the 2 saved cities shown
+    assert any("Side-by-side numbers" in e.label for e in at.expander)
     [b for b in at.sidebar.button if b.label == "Start over"][0].click().run()
     assert at.title[0].value.startswith("Find your Big 4")

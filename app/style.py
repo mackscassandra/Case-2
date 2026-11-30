@@ -89,7 +89,7 @@ h3 {{ font-size: 1.15rem !important; }}
 .map-cap {{ display: flex; align-items: center; gap: .5rem; margin-top: .45rem; flex-wrap: wrap; }}
 .map-cap b {{ font-size: .95rem; color: {INK}; }}
 .spill {{ border-radius: 999px; padding: .12rem .6rem; font-size: .78rem; font-weight: 700; }}
-.spill.good {{ background: {GOOD}; color: #fff; }} .spill.mid {{ background: {MID}; color: #2B2105; }} .spill.bad {{ background: {BAD}; color: #fff; }}
+.spill.good {{ background: {GOOD}; color: #fff; }} .spill.plain {{ background: #E4DED2; color: {INK}; }} .spill.mid {{ background: {MID}; color: #2B2105; }} .spill.bad {{ background: {BAD}; color: #fff; }}
 .map-cap small {{ width: 100%; color: {MUTED}; font-size: .76rem; }}
 
 /* ---------- compact card summary ---------- */
@@ -172,6 +172,10 @@ h3 {{ font-size: 1.15rem !important; }}
 [data-testid="stSidebar"] [data-testid="stSliderTickBarMin"], [data-testid="stSidebar"] [data-testid="stSliderTickBarMax"],
 [data-testid="stSidebar"] [data-testid="stSliderThumbValue"] {{ color: {FLAME}; }}
 [data-testid="stSidebar"] .stButton button {{ background: transparent; color: #EEE9DF; border-color: #3B4B5F; }}
+[data-testid="stSidebar"] .stButton button {{ white-space: normal; text-align: left; }}
+[data-testid="stSidebar"] .stButton button[kind="tertiary"] {{ border: 0; padding-left: .2rem; justify-content: flex-start; }}
+[data-testid="stSidebar"] .stButton button[kind="tertiary"]:hover p {{ color: {FLAME}; text-decoration: underline; }}
+[data-testid="stSidebar"] .stButton button[kind="primary"] {{ background: #C8693F; border-color: #C8693F; color: #FFF8F0; }}
 [data-testid="stSidebar"] .stButton button:hover {{ border-color: {FLAME}; color: {FLAME}; background: rgba(255,177,98,.08); }}
 
 /* ---------- list rows: neighborhoods (ZIPs) ---------- */
@@ -241,9 +245,84 @@ h3 {{ font-size: 1.15rem !important; }}
 .tile.mid {{ background: {MID_SOFT}; border-color: #E5CF92; }}
 .tile.mid .tf {{ color: {MID_TXT}; }}
 .tile.bad {{ background: {BAD}; border-color: {BAD}; }}
+.tile.na {{ background: transparent; border-style: dashed; }}
+.tile.na .ms, .tile.na .tv, .tile.na .tf {{ color: {MUTED}; }}
 .tile.bad .ms, .tile.bad .tv, .tile.bad .tl, .tile.bad .tf {{ color: #FFF6EE; }}
 .zlegend {{ display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .76rem; color: {MUTED}; margin: .2rem 0 .5rem; }}
 .zlegend i {{ display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }}
+
+/* ---------- view switch + saved-results comparison ---------- */
+.st-key-viewnav {{ margin: -.2rem 0 .6rem; max-width: 520px; }}
+.st-key-viewnav button p {{ font-weight: 600; }}
+.st-key-compare_card {{ background: {CARD}; border: 1px solid {LINE}; border-top: 4px solid {FLAME}; border-radius: 14px;
+  padding: 1rem 1.15rem .8rem; margin-bottom: .8rem; box-shadow: 0 4px 14px rgba(27,38,50,.06); }}
+.wu-head {{ display: flex; gap: .6rem; align-items: flex-start; }}
+.wu-head .ms {{ color: {RUST}; font-size: 1.5rem; }}
+.wu-title {{ font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.08rem; color: {INK}; }}
+.wu-sub {{ font-size: .78rem; color: {MUTED}; margin-top: .1rem; }}
+.wu-cities {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .55rem; margin: .8rem 0 .6rem; }}
+.wu-city {{ background: #F7F3EB; border: 1px solid #E2DACB; border-radius: 12px; padding: .65rem .75rem; }}
+.wu-city .top {{ display: flex; align-items: center; justify-content: space-between; gap: .4rem; }}
+.wu-city .nm {{ font-weight: 700; color: {INK}; }}
+.wu-city .lbl {{ font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; margin-top: .45rem; }}
+.wu-city .chips {{ margin: .2rem 0 0; }}
+.wu-city .chip {{ font-size: .74rem; padding: .14rem .5rem; }}
+.chip.g {{ background: {GOOD_SOFT}; color: {GOOD_TXT}; font-weight: 600; }}
+.chip.r {{ background: {BAD}; color: #FFF6EE; font-weight: 600; }}
+.chip.none {{ background: transparent; color: {MUTED}; padding-left: 0; }}
+.wu-verdict {{ background: {NAVY}; color: #F3EEE6; border-radius: 12px; padding: .7rem .9rem; margin-bottom: .55rem; }}
+.wu-verdict .lbl {{ font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: {FLAME}; font-weight: 700; }}
+.wu-verdict p {{ margin: .3rem 0 0; font-size: .92rem; color: #F3EEE6; }}
+.wu-verdict p b {{ color: {FLAME}; }}
+.wu-points p {{ margin: .25rem 0; font-size: .86rem; color: {INK}; }}
+
+/* ---------- priority scale legend ---------- */
+.levels {{ display: flex; flex-wrap: wrap; gap: .3rem; margin: .1rem 0 .7rem; }}
+.levels span {{ display: inline-flex; align-items: center; gap: .35rem; font-size: .76rem; color: {MUTED};
+               background: #F1ECE2; border: 1px solid #E2DACB; border-radius: 999px; padding: .15rem .6rem .15rem .2rem; }}
+.levels b {{ display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%;
+            background: {NAVY}; color: #fff; font-size: .68rem; }}
+.levels .hint {{ background: transparent; border: 0; padding-left: 0; }}
+[data-testid="stSidebar"] .levels span {{ background: rgba(255,255,255,.06); border-color: #3B4B5F; color: #C3CCD7; }}
+[data-testid="stSidebar"] .levels b {{ background: #C8693F; }}
+[data-testid="stSidebar"] .levels .hint {{ background: transparent; border: 0; padding-left: 0; }}
+
+/* ---------- map legend + view toggle ---------- */
+.legend {{ display: flex; flex-wrap: wrap; gap: .3rem .85rem; margin-top: .4rem; font-size: .76rem; color: {INK}; }}
+.legend span {{ display: inline-flex; align-items: center; gap: .35rem; }}
+.legend i {{ display: inline-grid; place-items: center; width: .85rem; height: .85rem; border-radius: 50%; flex: none;
+            font-style: normal; font-size: .55rem; font-weight: 700; color: #fff; }}
+.legend i.ring {{ background: rgba(255,177,98,.35); border: 2px solid; width: .75rem; height: .75rem; }}
+.legend i.num {{ width: 1rem; height: 1rem; border: 2px solid #FBF8F2; box-shadow: 0 0 0 1px #D6CEBF; }}
+.legend i.ringnum {{ width: 1rem; height: 1rem; background: {NAVY}; border: 2.5px solid; }}
+.legend .hint {{ color: {MUTED}; font-style: italic; }}
+.st-key-mapcol [data-testid="stButtonGroup"] button {{ min-height: 2.4rem; font-size: .9rem; }}
+.st-key-mapcol [data-testid="stBaseButton-segmented_controlActive"],
+.st-key-viewnav [data-testid="stBaseButton-segmented_controlActive"] {{ background: {NAVY} !important; border-color: {NAVY} !important; }}
+.st-key-mapcol [data-testid="stBaseButton-segmented_controlActive"] *,
+.st-key-viewnav [data-testid="stBaseButton-segmented_controlActive"] * {{ color: #FBF8F2 !important; }}
+.st-key-mapcol [data-testid="stBaseButton-segmented_control"]:hover,
+.st-key-viewnav [data-testid="stBaseButton-segmented_control"]:hover {{ border-color: {FLAME} !important; background: rgba(255,177,98,.12) !important; }}
+
+/* ---------- card title / office tags / clickable card ---------- */
+.cs-metro {{ font-size: .74rem; color: {MUTED}; margin-top: .1rem; }}
+.cs-offices {{ display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }}
+.op {{ display: inline-flex; align-items: center; gap: .35rem; border-radius: 7px; padding: .16rem .5rem .16rem .4rem;
+       font-size: .76rem; background: color-mix(in srgb, var(--fc) 14%, #FBF8F2); border: 1px solid color-mix(in srgb, var(--fc) 45%, #FBF8F2); }}
+.op i {{ width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); }}
+.op b {{ font-weight: 700; color: {INK}; }}
+.op span {{ color: {MUTED}; }}
+.op.none {{ background: transparent; border: 1px dashed {LINE}; color: {MUTED}; }}
+[class*="st-key-sum_"] {{ position: relative; cursor: pointer; }}
+[class*="st-key-sum_"]:hover .cs-title {{ color: {RUST}; }}
+[class*="st-key-pick_"] {{ position: absolute !important; inset: 0 !important; width: 100% !important;
+                           height: 100% !important; z-index: 2; margin: 0 !important; }}
+[class*="st-key-pick_"] > div, [class*="st-key-pick_"] .stButton, [class*="st-key-pick_"] .stButton > div,
+[class*="st-key-pick_"] [data-testid="stTooltipHoverTarget"] {{ width: 100% !important; height: 100% !important; }}
+[class*="st-key-pick_"] button {{ width: 100% !important; height: 100% !important; opacity: 0; cursor: pointer; }}
+.st-key-firmnav {{ margin: -.3rem 0 .7rem; }}
+.st-key-firmnav [data-testid="stBaseButton-segmented_controlActive"] {{ background: {FLAME} !important; border-color: {FLAME} !important; }}
+.st-key-firmnav [data-testid="stBaseButton-segmented_controlActive"] * {{ color: {NAVY_DK} !important; font-weight: 700; }}
 
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
@@ -300,7 +379,29 @@ def _bar(pct: int | None) -> str:
     return f'<div class="bar"><div class="{cls}" style="width:{max(pct, 3)}%"></div></div>'
 
 
-def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
+def metro_label(cbsa_name: str) -> tuple[str, str]:
+    """'Boston-Cambridge-Newton, MA-NH' -> ('Boston, MA', 'Boston–Cambridge–Newton metro area').
+    Census metro names list every principal city; the card title uses the first one and its state."""
+    cities, _, states = cbsa_name.partition(", ")
+    city = cities.split("-")[0].split("/")[0].replace("Urban ", "")
+    state = states.split("-")[0]
+    title = f"{city}, {state}" if state else city
+    sub = (cities.replace("-", "–") + " metro area") if ("-" in cities or "/" in cities) else "Metro area"
+    return title, sub
+
+
+def office_pills(offices: list[tuple[str, list[str]]]) -> str:
+    """One tag per firm in its color, naming its office(s): 'Deloitte · Boston', 'EY · 3 offices'."""
+    out = []
+    for firm, names in offices:
+        color = FIRM_DOT.get(firm, MUTED)
+        where = names[0] if len(names) == 1 else (" & ".join(names) if len(names) == 2 else f"{len(names)} offices")
+        out.append(f'<span class="op" style="--fc:{color}"><i></i><b>{html.escape(firm)}</b>'
+                   f'<span>{html.escape(where)}</span></span>')
+    return "".join(out) or '<span class="op none">No offices for your firms</span>'
+
+
+def card_summary(rank: int, name: str, score: int, firms: list[tuple[str, list[str]]], line: str,
                  stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool,
                  rank_pct: float | None = None) -> None:
     """The always-visible part of a metro card: rank, name, offices, 3 numbers, top-3 priority bars, match ring."""
@@ -310,15 +411,15 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
     ring_color = {"good": GOOD, "mid": MID, "bad": BAD}[tone]
     ring_tip = ("Match score: how well this city fits your priorities (0–100)"
                 + (f"; higher than {rank_pct:.0f}% of Big 4 office metros" if rank_pct is not None else ""))
-    firm_html = "".join(f'<span class="fd"><i style="background:{FIRM_DOT.get(f, MUTED)}"></i>{html.escape(f)}</span>'
-                        for f in firms) or "No matching offices"
+    title, sub = metro_label(name)
     stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
                         for k, v, t in stats)
     bar_html = "".join(f'<div class="mb {tone_of(p)}"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
                        f'{_bar(p)}</div>' for k, p in bars)
     _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
-        f'<div class="cs-title">{html.escape(name)}{"<span class=star>★</span>" if saved else ""}</div>'
-        f'<div class="cs-sub">{firm_html}<span>· {html.escape(line)}</span></div>'
+        f'<div class="cs-title">{html.escape(title)}{"<span class=star>★</span>" if saved else ""}</div>'
+        f'<div class="cs-metro">{html.escape(sub)} · {html.escape(line)}</div>'
+        f'<div class="cs-offices">{office_pills(firms)}</div>'
         f'<div class="cs-stats">{stat_html}</div>'
         + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
            if bars else "")
@@ -327,7 +428,7 @@ def card_summary(rank: int, name: str, score: int, firms: list[str], line: str,
 
 def map_caption(title: str, pill: str, note: str, rank_pct: float | None = None) -> None:
     _md(f'<div class="map-cap"><b>{html.escape(title)}</b><span class="spill {tone_of(rank_pct)}">{html.escape(pill)}</span>'
-        f'<small>{html.escape(note)}</small></div>')
+        + (f'<small>{html.escape(note)}</small>' if note else "") + '</div>')
 
 
 def callout(lines: list[str]) -> None:
@@ -394,7 +495,7 @@ def factor_list(items: list[str]) -> None:
 def zip_card(rank: int, zcta: str, tiles: list[tuple[str, str, str, str]], fit: int | None) -> str:
     """One neighborhood: header (rank, ZIP, map link, fit) + icon tiles (icon, value, label, good|mid|bad)."""
     url = f"https://www.google.com/maps/search/?api=1&query=ZIP+{html.escape(zcta)}"
-    flag = {"good": "▲ Strong here", "mid": "Average", "bad": "▼ Weak here"}
+    flag = {"good": "▲ Strong here", "mid": "Average", "bad": "▼ Weak here", "na": "No data"}
     tile_html = "".join(
         f'<div class="tile {st_}"><span class="ms">{icon}</span><div class="tv">{html.escape(v)}</div>'
         f'<div class="tl">{html.escape(lbl)}</div><div class="tf">{flag[st_]}</div></div>'
@@ -408,6 +509,60 @@ def zip_legend() -> None:
     _md(f'<div class="zlegend"><span><i style="background:{GOOD_SOFT};border:1px solid #B5D2B2"></i>Strong vs. other ZIPs near this office</span>'
         f'<span><i style="background:{MID_SOFT};border:1px solid #E5CF92"></i>Average</span>'
         f'<span><i style="background:{BAD}"></i>Weak: worth a closer look</span></div>')
+
+
+def writeup(w: dict, priority_lines: list[str]) -> None:
+    """Saved-results comparison: headline, one profile per city, the 'choose X if' verdict, per-priority lines."""
+    if not w:
+        return
+    def chips_html(items, cls):
+        return "".join(f'<span class="chip {cls}">{html.escape(i)}</span>' for i in items) or \
+            '<span class="chip none">none stand out</span>'
+    cities = "".join(
+        f'<div class="wu-city"><div class="top"><span class="nm">{html.escape(c["name"])}</span>'
+        f'<span class="spill {"good" if i == 0 else "plain"}">{c["score"]:.0f} match</span></div>'
+        f'<div class="lbl">Strong on</div><div class="chips">{chips_html(c["strengths"], "g")}</div>'
+        f'<div class="lbl">Weak on</div><div class="chips">{chips_html(c["weaknesses"], "r")}</div></div>'
+        for i, c in enumerate(w["cities"]))
+    verdict = "".join(f"<p>{_verdict_html(v)}</p>" for v in w["verdict"])
+    points = "".join(f"<p>{_bold(html.escape(line))}</p>" for line in priority_lines)
+    _md(f'<div class="wu-head"><span class="ms">compare_arrows</span><div><div class="wu-title">{html.escape(w["headline"])}</div>'
+        f'<div class="wu-sub">Written from your priorities and the data for each city. Strong / weak = top or bottom '
+        f'third of all Big 4 office metros.</div></div></div>'
+        f'<div class="wu-cities">{cities}</div>'
+        f'<div class="wu-verdict"><div class="lbl">How to decide</div>{verdict}</div>'
+        f'<div class="wu-points">{points}</div>')
+
+
+def _verdict_html(v: str) -> str:
+    """Bold the city name in 'Choose <city> if ...'."""
+    if v.startswith("Choose ") and " if " in v:
+        city, rest = v[len("Choose "):].split(" if ", 1)
+        return f"Choose <b>{html.escape(city)}</b> if {html.escape(rest)}"
+    return html.escape(v)
+
+
+def level_legend(levels: dict[int, str]) -> None:
+    """Compact key for the 1-5 priority sliders."""
+    items = "".join(f"<span><b>{n}</b>{html.escape(t)}</span>" for n, t in levels.items())
+    _md(f'<div class="levels">{items}<span class="hint">Everything starts at 3. Move what you care about.</span></div>')
+
+
+def map_legend(items: list[tuple[str, str, str]]) -> None:
+    """items: (kind, color, label); kind = dot | ring | num | ringnum | hint."""
+    out = []
+    for kind, color, text in items:
+        if kind == "hint":
+            out.append(f'<span class="hint">{html.escape(text)}</span>')
+        elif kind == "dot":
+            out.append(f'<span><i style="background:{color};border:1.5px solid #1B2632"></i>{html.escape(text)}</span>')
+        elif kind == "ring":
+            out.append(f'<span><i class="ring" style="border-color:{color}"></i>{html.escape(text)}</span>')
+        elif kind == "num":
+            out.append(f'<span><i class="num" style="background:{color}">1</i>{html.escape(text)}</span>')
+        else:
+            out.append(f'<span><i class="ringnum" style="border-color:{color}">1</i>{html.escape(text)}</span>')
+    _md('<div class="legend">' + "".join(out) + "</div>")
 
 
 def footer(text: str) -> None:
