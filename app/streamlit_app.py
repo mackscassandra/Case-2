@@ -56,15 +56,24 @@ OSM_MILES = 15
 
 
 # ------------------------------------------------------------------ data
-@st.cache_data(show_spinner="Loading data...")
-def get_tables() -> tuple[dict[str, pd.DataFrame], bool]:
+def _data_stamp() -> tuple:
+    """Names + modification times of the processed data and manual files. Passed to get_tables so the
+    cached tables reload by themselves when a pull brings new data (e.g. a teammate's crime fix)."""
+    from recommender.data import PROCESSED
+    files = sorted(PROCESSED.glob("*.parquet")) + sorted((PROCESSED.parent / "manual").glob("*.csv"))
+    return tuple((f.name, f.stat().st_mtime_ns) for f in files)
+
+
+@st.cache_data(show_spinner="Loading data...", max_entries=1)
+def get_tables(stamp: tuple = ()) -> tuple[dict[str, pd.DataFrame], bool]:
     try:
         return load_tables(), False
     except FileNotFoundError:
         return demo_tables(), True
 
 
-tables, using_demo = get_tables()
+DATA_STAMP = _data_stamp()
+tables, using_demo = get_tables(DATA_STAMP)
 labels, crits = load_criteria()
 have = available_categories(crits, tables)
 def _metro_cols(cat: str) -> list[str]:
@@ -224,7 +233,7 @@ def open_saved(code: str | None = None):
 
 
 @st.cache_data
-def metro_names() -> dict[str, str]:
+def metro_names(stamp: tuple = ()) -> dict[str, str]:
     m = tables["metro"]
     return dict(zip(m["cbsa_code"], m["cbsa_name"]))
 
@@ -241,7 +250,7 @@ def sidebar():
             must_haves("s_")
         if ss["saved"]:
             st.header(f"Saved results ({len(ss['saved'])})")
-            names = metro_names()
+            names = metro_names(DATA_STAMP)
             for code in list(ss["saved"]):
                 c1, c2 = st.columns([5, 1], vertical_alignment="center")
                 c1.button(style.metro_label(names.get(code, code))[0], key=f"opensaved_{code}", type="tertiary",
@@ -383,7 +392,7 @@ def metro_card(rank: int, r: dict, line: str):
     m, offs, zips = r["metro"], r["offices"], r["zips"]
     code = m["cbsa_code"]
     is_sel, is_open, saved = code == ss.get("selected"), code in ss["open"], code in ss["saved"]
-    rows = factor_table(to_inputs(A))
+    rows = factor_table(to_inputs(A), DATA_STAMP)
     fr = rows.loc[code] if code in rows.index else pd.Series(dtype=object)
     top = sorted([k for k, w in A["weights"].items() if w and k in METRIC], key=lambda k: -A["weights"][k])[:3]
     bars = [(labels[k], None if pd.isna(fr.get(f"pct_{k}")) else round(fr.get(f"pct_{k}"))) for k in top]
@@ -428,7 +437,7 @@ def card_details(m, offs, zips, line, code):
 
 
 @st.cache_data(show_spinner=False)
-def factor_table(inputs: UserInputs) -> pd.DataFrame:
+def factor_table(inputs: UserInputs, stamp: tuple = ()) -> pd.DataFrame:
     """Every office metro's value on each factor, plus its percentile among all office metros."""
     codes = sorted(tables["offices"]["cbsa_code"].dropna().unique())
     rows = compare_metros(tables, inputs, codes)
@@ -451,12 +460,12 @@ def factor_table(inputs: UserInputs) -> pd.DataFrame:
 
 def score_rank_pct(code: str):
     """Where this metro's match score ranks among all office metros (0-100), for the ring color."""
-    rows = factor_table(to_inputs(A))
+    rows = factor_table(to_inputs(A), DATA_STAMP)
     return None if code not in rows.index or pd.isna(rows.at[code, "pct_score"]) else float(rows.at[code, "pct_score"])
 
 
 def factor_rows(code: str):
-    rows = factor_table(to_inputs(A))
+    rows = factor_table(to_inputs(A), DATA_STAMP)
     if code not in rows.index:
         st.caption("No factor data for this metro.")
         return
