@@ -34,21 +34,96 @@ ZERO_MEANS_MISSING_ABOVE_POP = 1_000
 MIN_REPORTING_POP_SHARE = 0.75
 
 
-def crime_by_metro() -> pd.DataFrame | None:
+# FBI name -> FDLE name, after lowercasing and dropping punctuation.
+FDLE_NAME_ALIASES = {"miamidade county police department": "miamidade police department"}
+
+
+def fill_crime_gaps(c: pd.DataFrame, z: pd.DataFrame) -> pd.DataFrame:
+    """Substitute other sources where an agency's 2024 FBI data is missing or partial.
+
+    - fdle_fibrs_agency (11d): Florida agencies, from the state's own data (most recent
+      believable year; Orange County Sheriff 2025).
+    - fbi_crime_fallback (11b): otherwise, the agency's most recent full earlier FBI year (e.g. New
+      Orleans PD 2023, Jackson PD 2020). Partial-year 2024 agencies with no full earlier
+      year are dropped, since a few months of counts would understate their crime.
+    - pr_police_crime (11c): Puerto Rico Police totals per municipio, added as one
+      "agency" each (the FBI download has no Puerto Rico agencies).
+    crime_source records which source each agency's counts came from.
+    """
+    c = c.copy()
+    c["crime_source"] = "FBI"
+    fb = load("fbi_crime_fallback")
+    fb = fb.set_index("ori") if fb is not None else None
+    partial = fb[fb["reason"] == "partial_year"].index if fb is not None else []
+    need = ~c["reported"] | c["ori"].isin(partial)
+
+    fl = load("fdle_fibrs_agency")
+    if fl is not None:
+        key = lambda s: (s.str.lower().str.replace("'s", "s", regex=False)
+                         .str.replace(r"[^a-z0-9 ]", "", regex=True).str.strip()
+                         .replace(FDLE_NAME_ALIASES))
+        fl = fl.assign(k=key(fl["agency_name"])).drop_duplicates("k").set_index("k")
+        k = key(c["agency_name"].fillna(""))
+        hit = need & c["ori"].str.startswith("FL") & k.isin(fl.index)
+        for col in ["violent_count", "property_count", "crime_year"]:
+            c.loc[hit, col] = k[hit].map(fl[col]).values
+        c.loc[hit, ["crime_source", "reported"]] = ["Florida FDLE (FIBRS)", True]
+        need &= ~hit
+        print(f"  crime: {int(hit.sum())} Florida agencies use FDLE data")
+
+    if fb is not None:
+        sub = fb[fb["fallback_year"].notna()]
+        hit = need & c["ori"].isin(sub.index)
+        for col in ["violent_count", "property_count"]:
+            c.loc[hit, col] = c.loc[hit, "ori"].map(sub[col])
+        c.loc[hit, "crime_year"] = c.loc[hit, "ori"].map(sub["fallback_year"]).astype(int)
+        c.loc[hit, "crime_source"] = "FBI (earlier year)"
+        c.loc[hit, "reported"] = True
+        need &= ~hit
+        print(f"  crime: {int(hit.sum())} agencies use an earlier FBI year")
+    # Partial-year 2024 agencies with no substitute: a few months of counts would understate crime.
+    drop = need & c["ori"].isin(partial)
+    c.loc[drop, "reported"] = False
+    print(f"  crime: {int(drop.sum())} partial-year agencies dropped (no substitute)")
+    pr = load("pr_police_crime")
+    if pr is not None:
+        # Municipio population and metro from the ZIPs in it (each ZCTA is assigned to one county).
+        zp = z[z["county_fips"].str.startswith("72", na=False)]
+        pop = zp.groupby("county_fips").agg(population=("pop_total", "sum"), cbsa_code=("cbsa_code", "first"))
+        pr = pr.join(pop, on="county_fips")
+        rows = pd.DataFrame({
+            "ori": "PR-" + pr["county_fips"], "agency_name": pr["municipio"] + " (Policía de Puerto Rico)",
+            "cbsa_code": pr["cbsa_code"], "population": pr["population"],
+            "violent_count": pr["violent_count"], "property_count": pr["property_count"],
+            "reported": True, "crime_year": pr["crime_year"], "crime_source": "Puerto Rico Police",
+        })
+        rows = rows[rows["cbsa_code"].notna()]
+        c = pd.concat([c, rows], ignore_index=True)
+        print(f"  crime: {len(rows)} Puerto Rico municipios added")
+    return c
+
+
+def crime_by_metro(z: pd.DataFrame) -> pd.DataFrame | None:
     c = load("fbi_crime_agency")
     if c is None:
         return None
     c = c[c["population"].gt(0)].copy()
     all_zero = c["violent_count"].eq(0) & c["property_count"].eq(0)
     c["reported"] = c["reported"] & ~(all_zero & c["population"].ge(ZERO_MEANS_MISSING_ABOVE_POP))
+    c = fill_crime_gaps(c, z)
     r = c[c["reported"]]
     g = r.groupby("cbsa_code")
+    filled = r[r["crime_source"].ne("FBI")].groupby("cbsa_code")["population"].sum()
     out = pd.DataFrame({
         "violent_per_100k": g["violent_count"].sum() / g["population"].sum() * 1e5,
         "property_per_100k": g["property_count"].sum() / g["population"].sum() * 1e5,
         "crime_agencies_reporting": g.size(),
         "crime_agencies_total": c.groupby("cbsa_code").size(),
         "crime_pop_coverage": g["population"].sum() / c.groupby("cbsa_code")["population"].sum(),
+        # Share of the reporting population whose counts came from another source or year,
+        # and the oldest data year used (2024 = FBI only).
+        "crime_filled_pop_share": filled.reindex(g.size().index).fillna(0) / g["population"].sum(),
+        "crime_year_oldest": g["crime_year"].min(),
     }).reset_index()
     out["crime_pop_coverage"] = out["crime_pop_coverage"].fillna(0)
     low = out["crime_pop_coverage"] < MIN_REPORTING_POP_SHARE
@@ -132,7 +207,7 @@ def main():
     m = load("geo_cbsa", ["cbsa_code", "cbsa_name", "is_metro"])
     for name in ["acs_cbsa", "bea_rpp_cbsa", "bls_accountant_wages_cbsa", "climate_metro", "public_land_metro"]:
         m = join(m, load(name), "cbsa_code")
-    m = join(m, crime_by_metro(), "cbsa_code")
+    m = join(m, crime_by_metro(z), "cbsa_code")
     m = join(m, nearby_by_metro(z), "cbsa_code")
     # TODO: join acs_offices (from 12_census_offices.py) here. It is long-format
     #   (office x acs_year x level), so first pick the latest acs_year and level="tract",
