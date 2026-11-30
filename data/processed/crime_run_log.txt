@@ -43,19 +43,6 @@ Metropolitan Nashville Police Department     34980    698987.0     complete     
                Detroit Police Department     19820    651171.0     complete           <NA>            NaN             NaN
   saved data/processed/fbi_crime_fallback.parquet: 1,046 rows x 11 cols
   highest null shares: property_count=93%, months_reported=93%, fallback_year=93%, violent_count=93%, months_2024=27%
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/695579593a34c40ab57c033c_Policia-DelitosTipoI-2025-01.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/69557a20fa5aeb8da3c5997b_Policia-DelitosTipoI-2025-02.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/69557cf1294f0ec3a02c1cd6_Policia-DelitosTipoI-2025-03.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/69557d301e2c0c3ef7ca9db1_Policia-DelitosTipoI-2025-04.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/69557d6fd5c1c9e7076cde28_Policia-DelitosTipoI-2025-05.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/69557d93f79822a0739d04e9_Policia-DelitosTipoI-2025-06.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/69557dbe61d957342f232d46_Policia-DelitosTipoI-2025-07.zip
-  downloading https://cdn.prod.website-files.com/68f15428f2f00cf6d4bcef46/69557ff4267f5920fabdff25_Policia-DelitosTipoI-2025-08.zip
-  downloading https://cdn.prod.website-files.com/68f15428f2f00cf6d4bcef46/69557ff7500939b4cf088ac8_Policia-DelitosTipoI-2025-09.zip
-  downloading https://cdn.prod.website-files.com/68f15428f2f00cf6d4bcef46/69557ff5be8c60bdacbc7c6a_Policia-DelitosTipoI-2025-10%20(1).zip
-  downloading https://cdn.prod.website-files.com/68f15428f2f00cf6d4bcef46/69557ff5be8c60bdacbc7c8e_Policia-DelitosTipoI-2025-11.zip
-  downloading https://cdn.prod.website-files.com/68f911f0119e84487100c03a/697bbe2ddd5a892f33c956d3_Policia-DelitosTipoI-2025-12.zip
-  wrote data/processed/pr_police_inventory.txt
   exists, skipping: data/raw/pr_police/2025-01.zip
   exists, skipping: data/raw/pr_police/2025-02.zip
   exists, skipping: data/raw/pr_police/2025-03.zip
@@ -68,18 +55,11 @@ Metropolitan Nashville Police Department     34980    698987.0     complete     
   exists, skipping: data/raw/pr_police/2025-10.zip
   exists, skipping: data/raw/pr_police/2025-11.zip
   exists, skipping: data/raw/pr_police/2025-12.zip
-parser not written yet: run with --inventory first
-  downloading https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  attempt 1 failed: 403 Client Error: Forbidden for url: https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  downloading https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  attempt 2 failed: 403 Client Error: Forbidden for url: https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  downloading https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  attempt 3 failed: 403 Client Error: Forbidden for url: https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-Could not download https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  downloading https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  attempt 1 failed: 403 Client Error: Forbidden for url: https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  downloading https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  attempt 2 failed: 403 Client Error: Forbidden for url: https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  downloading https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-  attempt 3 failed: 403 Client Error: Forbidden for url: https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
-Could not download https://www.fdle.state.fl.us/home/showpublisheddocument/36/639292062208230000
+  78 municipios, 6,432 violent and 14,031 property crimes in 2025
+municipio county_fips  violent_count  property_count
+  BAYAMÓN       72021            396            1502
+ CAROLINA       72031            396            1025
+ GUAYNABO       72061             63             242
+ SAN JUAN       72127           1208            3552
+  saved data/processed/pr_police_crime.parquet: 78 rows x 15 cols
+  highest null shares: county_fips=0%, municipio=0%, violent_count=0%, property_count=0%, asesinato=0%
