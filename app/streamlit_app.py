@@ -64,12 +64,13 @@ except (ImportError, SyntaxError):
 st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="🗺️", layout="wide")
 style.inject()
 
-FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230, 0], "KPMG": [0, 51, 141]}
+# Map dots use the same (muted) firm colors as the legend and the office tags on cards.
+FIRM_COLORS = {f: [int(h[i:i + 2], 16) for i in (1, 3, 5)] for f, h in style.FIRM_DOT.items()}
 # Priority scale: every priority starts in the middle (3) so the user sets their own emphasis.
 LEVELS = {0: "Leave out", 1: "Minor", 2: "Nice to have", 3: "Matters", 4: "Important", 5: "Top priority"}
 DEFAULT_LEVEL = 3
 TOP_N = 8                                         # compact cards make room for more matches
-MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 30, 15   # rent/walkability go to 30 mi; parks/cafés/bars data stops at 15
+MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 15, 15   # parks/cafés/nightlife data covers 15 mi around offices
 OSM_MILES = 15
 
 
@@ -180,9 +181,6 @@ def must_haves(p: str):
                                     key=f"{p}rent")
     A["max_miles"] = st.slider("Max distance from the office (miles)", MILES_MIN, MILES_MAX, int(A["max_miles"]),
                                key=f"{p}miles")
-    if A["max_miles"] > OSM_MILES:
-        st.caption(f"Parks, cafés and nightlife data covers areas within {OSM_MILES} miles of any Big 4 office. "
-                   "Farther out, those show as no data and count as average in the neighborhood fit.")
 
 
 # ------------------------------------------------------------------ questionnaire

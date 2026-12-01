@@ -137,14 +137,12 @@ def test_load_tables_without_zip_file(tmp_path, monkeypatch):
     assert "metro" in t and "zip" not in t
 
 
-def test_distance_defaults_to_hobby_data_radius():
-    """Hobby (OSM) data covers ZIPs within 15 miles of an office: default there. Users may widen the search
-    to 30 miles (rent, walkability and commute exist that far); the app then says hobby data is missing."""
+def test_distance_capped_at_hobby_data_radius():
+    """Hobby (OSM) data covers ZIPs within 15 miles of an office; the distance must-have stops there."""
     import re
     assert UserInputs().max_miles_to_office == 15
     app = (Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py").read_text()
-    assert re.search(r"MILES_MIN, MILES_MAX, MILES_DEFAULT = \d+, 30, 15", app)
-    assert "OSM_MILES = 15" in app and "show as no data" in app
+    assert re.search(r"MILES_MIN, MILES_MAX, MILES_DEFAULT = \d+, 15, 15", app)
 
 
 # ---- taxes follow the office's state, not the metro's first-listed state ----
