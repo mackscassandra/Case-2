@@ -15,7 +15,8 @@ keyed by firm + office_name, with state_fips / county_fips / tract_fips join key
 #      35620, Chicago 16980) per CLAUDE.md. Not yet run against the live Census API.
 #   4. Check the 2020/2021 vintages: tract boundaries changed in 2020, so some offices may
 #      error for older years (they are logged and skipped, not fatal).
-#   5. Join acs_offices into zip_features / metro_features (see TODO in build_tables.py).
+#   5. (Decided: acs_offices is reference data only. It is not joined into zip_features /
+#      metro_features and is not used in any score; see the note in build_tables.py.)
 
 import os
 import sys

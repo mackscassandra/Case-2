@@ -209,10 +209,9 @@ def main():
         m = join(m, load(name), "cbsa_code")
     m = join(m, crime_by_metro(z), "cbsa_code")
     m = join(m, nearby_by_metro(z), "cbsa_code")
-    # TODO: join acs_offices (from 12_census_offices.py) here. It is long-format
-    #   (office x acs_year x level), so first pick the latest acs_year and level="tract",
-    #   then aggregate per cbsa_code (needs cbsa_code on each office; it is a column in
-    #   data/manual/big4_offices.csv) or join on county_fips.
+    # acs_offices / acs_offices_county (steps 12 and 17: ACS profile of each office's tract and
+    # county, long format office x acs_year x level) are reference data about the neighborhood
+    # around each office. They are deliberately NOT joined here and are not used in any score.
     save(m, "metro_features")
 
 

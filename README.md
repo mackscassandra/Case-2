@@ -5,7 +5,7 @@ A web app that recommends a Big 4 firm, office, metro and neighborhood to soon-t
 ## Quick start
 
 ```bash
-git clone <this repo> && cd big4-recommender
+git clone https://github.com/mackscassandra/case-2 && cd case-2
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env        # then paste in your free API keys
@@ -38,7 +38,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | 08 | EPA National Walkability Index | block group → ZIP | `epa_walkability_zip` |
 | 09 | OpenStreetMap: cafes, restaurants, bars, gyms, sports centres, parks, dog parks, nature reserves, hiking trails, culture (cinemas, theatres, museums), childcare | ZIP | `osm_points`, `osm_amenities_zip` (+ `.csv`) |
 | 11 | FBI Crime Data Explorer (violent + property) | police agency → metro | `fbi_crime_agency` |
-| 12, 17 | Census ACS demographics for each office's tract/county/state (2020-2024) | office | `acs_offices`, `acs_offices_county` |
+| 12, 17 | Census ACS demographics for each office's tract/county/state (2020-2024) | office | `acs_offices`, `acs_offices_county` (reference only; not joined or scored) |
 | 14, 15 | WageScape job postings (Big 4, 2022 onward) and the 1/0 service-line codes built from them (see below) | posting → office | `wagescape/`, `office_service_postings.csv` |
 | 16 | NOAA 1991-2020 climate normals: avg temp, summer high, winter low, 90°F+ days, freezing days, rain, rainy days, snow | office city → metro | `climate_city`, `climate_metro` |
 | 16 | State income tax by salary ($40k-$200k), computed with PolicyEngine-US (tax year in the file) | state | `state_income_tax` |
@@ -62,6 +62,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey (self-reported; owner's name to be added, see docs/salary_sources.md).
 
 ## Data notes
+- **How the score works, data vintages and known limits**: [docs/methodology.md](docs/methodology.md).
 - **ZIP rent (`rent_est`)**: Zillow publishes rent for only about half the ZIPs in Big 4 metros, so gaps are filled from Census rent scaled to Zillow's level. Why, how accurate it is, and the alternatives we rejected: [docs/rent_estimate.md](docs/rent_estimate.md).
 - **Public land near each office (`public_open_pct_30mi`)**: share of land within 30 miles that is public and open, from USGS PAD-US 4.1. Why, how it is measured, and the open vs restricted access choice: [docs/public_land.md](docs/public_land.md).
 - **Starting salaries (`salary_base.csv`)**: what was tried, what worked (a crowd-sourced Big 4 salary survey, `ingest/19_salary_survey.py`), and the caveats: [docs/salary_sources.md](docs/salary_sources.md).
@@ -106,7 +107,7 @@ python ingest/15_office_service_lines.py --inspect   # check the columns it dete
 python ingest/15_office_service_lines.py             # writes 1/0 into big4_offices.csv
 ```
 
-An office gets **1** for a service line when its firm posted at least 3 jobs in that line in the office's metro since 2022 (change with `SERVICE_MIN_POSTINGS` in `.env`), otherwise **0**. Postings name a city, not a building, so a firm's offices in one metro share codes. Specialty sites (`office_type = specialty`) are left blank to code by hand. The counts behind every code are saved to `data/processed/office_service_postings.csv`.
+An office gets **1** for a service line when its firm posted at least 3 jobs in that line in the office's metro since 2022 (change with `SERVICE_MIN_POSTINGS` in `.env`), otherwise **0**. Postings name a city, not a building, so a firm's offices in one metro share codes. Specialty sites (`office_type = specialty`: Deloitte Digital studios, EY wavespace and so on) are coded 0 for all three lines, so they are never recommended as an office. The counts behind every code are saved to `data/processed/office_service_postings.csv`.
 
 ## Cafe and hobby data on GitHub (no laptop needed)
 

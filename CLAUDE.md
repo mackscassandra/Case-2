@@ -8,7 +8,7 @@ Recommend a Big 4 firm × office × service line, a metro and a neighborhood (ZI
 - `ingest/build_tables.py` — joins everything into `zip_features` and `metro_features`.
 - `data/raw/` — downloads (git-ignored). `data/processed/` — Parquet outputs (committed). `data/manual/` — hand-entered CSVs.
 - `census/` + `office.py` — standalone Census client and office-location lookup (`ingest/12_census_offices.py` uses it).
-- `app/` — Streamlit app (to be built).
+- `recommender/` — scoring engine; every scored measure is listed in `recommender/criteria.yaml`. `app/` — Streamlit app (`./run_app.sh`). `docs/` — methodology and data-choice notes (start with `docs/methodology.md`).
 
 ## Join keys (always strings, zero-padded)
 - `zcta` — 5-digit ZIP Code Tabulation Area
