@@ -6,6 +6,7 @@ rank offices in each top metro -> score ZIPs near the chosen office.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -311,4 +312,6 @@ def recommend_codes(tables: dict[str, pd.DataFrame], inputs: UserInputs, codes: 
     allm = score_all_metros(tables["metro"], tables["offices"], tables["state_taxes"], tables["local_taxes"],
                             tables["salary_base"], inputs, tables.get("state_income_tax"))
     by_code = allm.set_index("cbsa_code", drop=False)
-    return [_result(tables, by_code.loc[c], inputs) for c in codes if c in by_code.index]
+    # the state must-haves would also strip a saved city's offices (and so its ZIPs); keep them listed
+    unfiltered = replace(inputs, no_state_income_tax=False, exclude_states=())
+    return [_result(tables, by_code.loc[c], unfiltered) for c in codes if c in by_code.index]
