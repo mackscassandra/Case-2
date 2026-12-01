@@ -66,8 +66,9 @@ minimum walkability filter the ZIPs first.
 "Near the offices" means the 75th percentile of the ZIPs within 15 miles of an office, so lifestyle
 priorities can move the city ranking, not only the ZIP ranking inside a city.
 
-**Political data is shown for context only.** Election results are never part of any score; the code
-refuses any criterion that looks political (`recommender/criteria.py`, with a test).
+**Political data is never scored, and the app does not show it.** County election results are collected
+(they sit in `zip_features`) but nothing in the app uses them; the code also refuses any criterion that
+looks political (`recommender/criteria.py`, with a test).
 
 ## Data sources and when they are from
 | Data | Source | Vintage |
@@ -86,7 +87,7 @@ refuses any criterion that looks political (`recommender/criteria.py`, with a te
 | Starting salaries | crowd-sourced Big 4 salary survey (self-reported) | entry year 2025 and later (some 2024) |
 | Offices | hand-collected list (`data/manual/big4_offices.csv`) | Nov 2026 |
 | Which lines each office offers | WageScape job postings | 2022 onward |
-| Election results (display only) | county returns | 2024 |
+| Election results (collected, not used by the app) | county returns | 2024 |
 
 Vintages differ, so a comparison mixes 2024 survey data with 2025 wages and a 2026 rent snapshot.
 
