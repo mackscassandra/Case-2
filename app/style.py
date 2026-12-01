@@ -107,7 +107,9 @@ h3 {{ font-size: 1.15rem !important; }}
 .cs-stats b {{ font-size: 1rem; color: {INK}; font-weight: 600; }}
 .cs-bars {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .35rem .9rem; margin-top: .6rem; }}
 .mb small {{ display: flex; justify-content: space-between; gap: .4rem; white-space: nowrap; color: {MUTED}; font-size: .74rem; }}
-.mb small b {{ color: {INK}; font-weight: 600; }}
+.mb {{ min-width: 0; }}
+.mb small .ml {{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }}
+.mb small b {{ color: {INK}; font-weight: 600; flex-shrink: 0; }}
 .mb .bar {{ height: 5px; margin-top: .2rem; }}
 .mb.good small b {{ color: {GOOD_TXT}; }} .mb.mid small b {{ color: {MID_TXT}; }}
 .mb.bad small, .mb.bad small b {{ color: {BAD}; font-weight: 700; }}
@@ -220,6 +222,12 @@ h3 {{ font-size: 1.15rem !important; }}
 .f-verdict.good {{ color: {GOOD_TXT}; font-weight: 600; }}
 .factor.bad {{ background: {BAD_SOFT}; box-shadow: inset 4px 0 0 {BAD}; }}
 @media (max-width: 900px) {{ .factor {{ grid-template-columns: 1fr; gap: .3rem; }} }}
+/* a narrow card (small window, map beside it): name | value on top, bar + verdict full width below */
+.factors {{ container-type: inline-size; }}
+@container (max-width: 520px) {{
+  .factor {{ grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .35rem .9rem; }}
+  .factor > div:last-child {{ grid-column: 1 / -1; }}
+}}
 
 /* ---------- neighborhood stat tiles (icons + flags) ---------- */
 .ms {{ font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; font-size: 1.15rem;
@@ -439,7 +447,7 @@ def card_summary(rank: int, name: str, score: int, firms: list[tuple[str, list[s
     title, sub = metro_label(name)
     stat_html = "".join(f'<div title="{html.escape(t)}"><small>{html.escape(k)}</small><b>{html.escape(v)}</b></div>'
                         for k, v, t in stats)
-    bar_html = "".join(f'<div class="mb {tone_of(p)}"><small>{html.escape(k)}<b>{"n/a" if p is None else f"{p}%"}</b></small>'
+    bar_html = "".join(f'<div class="mb {tone_of(p)}" title="{html.escape(k)}"><small><span class="ml">{html.escape(k)}</span><b>{"n/a" if p is None else f"{p}%"}</b></small>'
                        f'{_bar(p)}</div>' for k, p in bars)
     _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
         f'<div class="cs-title">{html.escape(title)}{"<span class=star>★</span>" if saved else ""}</div>'
