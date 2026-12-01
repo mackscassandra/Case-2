@@ -535,9 +535,9 @@ HOOD_TILE = {   # category -> (Material icon, label, value formatter for a ZIP r
     "commute": ("commute", "to the office", lambda z: f"{z['miles_to_office']:.1f} mi"),
     "walkability": ("directions_walk", "walkability (of 20)",
                     lambda z: "n/a" if pd.isna(z.get("walk_index")) else f"{z['walk_index']:.1f}"),
-    "fitness_outdoors": ("park", "parks & gyms", lambda z: count_text(z, "n_park", "n_gym")),
-    "food_coffee": ("local_cafe", "cafés & restaurants", lambda z: count_text(z, "n_cafe", "n_restaurant")),
-    "nightlife": ("nightlife", "bars", lambda z: count_text(z, "n_bar")),
+    "fitness_outdoors": ("park", "parks & gyms in this ZIP", lambda z: count_text(z, "n_park", "n_gym")),
+    "food_coffee": ("local_cafe", "cafés & restaurants in this ZIP", lambda z: count_text(z, "n_cafe", "n_restaurant")),
+    "nightlife": ("nightlife", "bars in this ZIP", lambda z: count_text(z, "n_bar")),
     "young_professionals": ("groups", "aged 22–34", lambda z: pct_text(z.get("pct_age_22_34"))),
     "family": ("family_restroom", "households with kids", lambda z: pct_text(z.get("pct_hh_with_kids"))),
 }
