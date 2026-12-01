@@ -535,7 +535,10 @@ def zip_card(rank: int, zcta: str, tiles: list[tuple[str, str, str, str]], fit: 
 def zip_legend() -> None:
     _md(f'<div class="zlegend"><span><i style="background:{GOOD_SOFT};border:1px solid #B5D2B2"></i>Strong vs. other ZIPs near this office</span>'
         f'<span><i style="background:{MID_SOFT};border:1px solid #E5CF92"></i>Average</span>'
-        f'<span><i style="background:{BAD}"></i>Weak: worth a closer look</span></div>')
+        f'<span><i style="background:{BAD}"></i>Weak: worth a closer look</span></div>'
+        f'<div class="zlegend">Each tile is rated against other ZIPs near this office. Parks, cafés and bars '
+        f'are rated by how many there are per square mile, so a small, busy ZIP can rate higher than a '
+        f'big one with more places.</div>')
 
 
 def writeup(w: dict, priority_lines: list[str]) -> None:

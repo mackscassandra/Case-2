@@ -35,3 +35,12 @@ def test_recommend_codes_keeps_saved_metros_even_if_filtered(tables):
     inp = UserInputs(salary=80000, weights={"pay": 5}, exclude_states=("TX",))
     res = recommend_codes(tables, inp, ["12420", "35620"])
     assert [r["metro"]["cbsa_code"] for r in res] == ["12420", "35620"]
+    assert len(res[0]["offices"]) > 0          # Austin keeps its offices even though TX is excluded
+
+
+def test_saved_metros_keep_offices_under_no_income_tax_filter(tables):
+    from recommender import recommend_codes
+    base = recommend_codes(tables, UserInputs(salary=80000), ["16980"])[0]
+    res = recommend_codes(tables, UserInputs(salary=80000, no_state_income_tax=True), ["16980"])[0]
+    assert len(res["offices"]) == len(base["offices"]) > 0      # Chicago (IL taxes wages)
+    assert res["metro"]["score"] == base["metro"]["score"]      # scores unchanged
