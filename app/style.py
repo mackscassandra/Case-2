@@ -204,7 +204,7 @@ h3 {{ font-size: 1.15rem !important; }}
 
 /* ---------- priority factors ---------- */
 .factors {{ border: 1px solid #E2DACB; border-radius: 12px; overflow: hidden; margin-top: .3rem; }}
-.factor {{ display: grid; grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.25fr) 1.2fr; gap: .9rem;
+.factor {{ display: grid; grid-template-columns: minmax(130px, 1fr) minmax(150px, 1.1fr) minmax(0, 1.35fr); gap: .9rem;
            align-items: center; padding: .6rem .9rem; background: #F7F3EB; border-bottom: 1px solid #E6DFD2; }}
 .factor:last-child {{ border-bottom: 0; }}
 .f-name {{ font-weight: 600; font-size: .9rem; color: {INK}; }}
@@ -215,7 +215,7 @@ h3 {{ font-size: 1.15rem !important; }}
 .bar {{ height: 7px; border-radius: 999px; background: #E4DED2; overflow: hidden; }}
 .bar > div {{ height: 100%; border-radius: 999px; }}
 .bar .good {{ background: {GOOD}; }} .bar .mid {{ background: {MID}; }} .bar .low {{ background: {BAD}; }}
-.f-verdict {{ font-size: .78rem; color: {MUTED}; margin-top: .25rem; }}
+.f-verdict {{ font-size: .76rem; color: {MUTED}; margin-top: .25rem; }}
 .f-verdict.bad {{ color: {BAD}; font-weight: 700; }}
 .f-verdict.good {{ color: {GOOD_TXT}; font-weight: 600; }}
 .factor.bad {{ background: {BAD_SOFT}; box-shadow: inset 4px 0 0 {BAD}; }}
@@ -324,6 +324,31 @@ h3 {{ font-size: 1.15rem !important; }}
 .st-key-firmnav [data-testid="stBaseButton-segmented_controlActive"] {{ background: {FLAME} !important; border-color: {FLAME} !important; }}
 .st-key-firmnav [data-testid="stBaseButton-segmented_controlActive"] * {{ color: {NAVY_DK} !important; font-weight: 700; }}
 
+.levels span.zero b {{ background: #8C877E; }}
+[data-testid="stSidebar"] .levels span.zero b {{ background: #5B6675; }}
+.pref {{ display: inline-flex; align-items: center; border-radius: 7px; padding: .16rem .55rem; font-size: .76rem;
+         font-weight: 700; background: {FLAME}; color: {NAVY_DK}; }}
+
+/* ---------- keep list content inside its card ----------
+   Streamlit pulls the last markdown block up by ~1rem; give lists their own bottom space. */
+.rows, .factors {{ margin-bottom: 1.1rem; }}
+.office:last-child {{ margin-bottom: .9rem; }}
+[class*="st-key-card"] [data-testid="stTabs"] [role="tabpanel"] {{ padding-bottom: .35rem; }}
+
+/* ---------- app polish: hide Streamlit chrome, no reload flicker, smoother interactions ---------- */
+[data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer {{ display: none !important; }}
+[data-testid="stStatusWidget"] {{ visibility: hidden; }}
+.stApp [data-stale="true"], .stApp .stale-element {{ opacity: 1 !important; transition: none !important; }}
+.st-key-mapcol [data-testid="stElementToolbar"] {{ display: none !important; }}
+[class*="st-key-card"] {{ transition: border-color .15s, box-shadow .15s, transform .15s; }}
+[class*="st-key-card"]:hover {{ transform: translateY(-1px); }}
+.stButton button, [data-testid="stBaseButton-segmented_control"], [data-testid="stBaseButton-segmented_controlActive"] {{
+  transition: background .15s, border-color .15s, color .15s; }}
+::-webkit-scrollbar {{ width: 10px; height: 10px; }}
+::-webkit-scrollbar-thumb {{ background: #CFC6B5; border-radius: 999px; border: 2px solid {PAGE}; }}
+::-webkit-scrollbar-track {{ background: transparent; }}
+[data-testid="stSidebar"] ::-webkit-scrollbar-thumb {{ background: #3B4B5F; border-color: {NAVY_DK}; }}
+
 .footer {{ color: {MUTED}; font-size: .74rem; border-top: 1px solid {LINE}; padding-top: .7rem; margin-top: 1rem; }}
 </style>
 """
@@ -403,7 +428,7 @@ def office_pills(offices: list[tuple[str, list[str]]]) -> str:
 
 def card_summary(rank: int, name: str, score: int, firms: list[tuple[str, list[str]]], line: str,
                  stats: list[tuple[str, str, str]], bars: list[tuple[str, int | None]], saved: bool,
-                 rank_pct: float | None = None) -> None:
+                 rank_pct: float | None = None, preferred_state: str | None = None) -> None:
     """The always-visible part of a metro card: rank, name, offices, 3 numbers, top-3 priority bars, match ring."""
     # Color = how this score ranks among all Big 4 office metros (top third green, bottom third red);
     # absolute cutoffs shift whenever criteria are added, ranks don't.
@@ -419,7 +444,9 @@ def card_summary(rank: int, name: str, score: int, firms: list[tuple[str, list[s
     _md(f'<div class="cs"><div class="cs-rank">{rank}</div><div>'
         f'<div class="cs-title">{html.escape(title)}{"<span class=star>★</span>" if saved else ""}</div>'
         f'<div class="cs-metro">{html.escape(sub)} · {html.escape(line)}</div>'
-        f'<div class="cs-offices">{office_pills(firms)}</div>'
+        f'<div class="cs-offices">{office_pills(firms)}'
+        + (f'<span class="pref">♥ In a state you picked ({html.escape(preferred_state)})</span>' if preferred_state else "")
+        + '</div>'
         f'<div class="cs-stats">{stat_html}</div>'
         + (f'<div class="cs-bars" title="Your top priorities: how this city ranks among all Big 4 metros">{bar_html}</div>'
            if bars else "")
@@ -478,7 +505,7 @@ def factor_row(name: str, weight: int, value: str, pct: int | None, verdict: str
         bar, verdict = ("" if verdict else _bar(None)), verdict or "Not enough data to rank"
     else:
         verdict = ("Best of all Big 4 metros" if pct == 100 else "Lowest of all Big 4 metros" if pct == 0
-                   else f"Better than {pct}% of Big 4 metros")
+                   else f"Better than {pct}% of metros")
         bar = _bar(pct)
     bad = pct is not None and pct < 34
     good = pct is not None and pct >= 67
@@ -544,8 +571,8 @@ def _verdict_html(v: str) -> str:
 
 def level_legend(levels: dict[int, str]) -> None:
     """Compact key for the 1-5 priority sliders."""
-    items = "".join(f"<span><b>{n}</b>{html.escape(t)}</span>" for n, t in levels.items())
-    _md(f'<div class="levels">{items}<span class="hint">Everything starts at 3. Move what you care about.</span></div>')
+    items = "".join(f'<span{" class=zero" if n == 0 else ""}><b>{n}</b>{html.escape(t)}</span>' for n, t in levels.items())
+    _md(f'<div class="levels">{items}<span class="hint">Everything starts at 3. Set 0 to leave a factor out completely.</span></div>')
 
 
 def map_legend(items: list[tuple[str, str, str]]) -> None:

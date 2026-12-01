@@ -143,6 +143,8 @@ def prepare_metros(metro: pd.DataFrame, offices: pd.DataFrame, state_taxes: pd.D
     # Offices that pass the user's state must-haves; metros with none are dropped later.
     off["state_ok"] = states_allowed(off["state"], inputs, state_taxes)
     m["n_offices_allowed"] = m["cbsa_code"].map(off[off["state_ok"]].groupby("cbsa_code").size()).fillna(0).astype(int)
+    pref = off[off["state_ok"] & off["state"].isin(inputs.prefer_states)]
+    m["in_preferred_state"] = m["cbsa_code"].isin(pref["cbsa_code"])
     m["state_rate"] = [0.0 if s in st.index and str(st.at[s, "has_wage_income_tax"]).upper() == "N"
                        else _rate(st.at[s, "income_tax_rate_at_75k"]) if s in st.index else math.nan
                        for s in m["state"]]
@@ -228,7 +230,21 @@ def score_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs: 
     if m.empty:
         return m
     scored = score_table(m, "metro", inputs)
-    return filter_metros(scored, inputs).head(inputs.top_n_metros)
+    return top_with_preferred(filter_metros(scored, inputs), inputs)
+
+
+MIN_OTHER_MATCHES = 3   # with preferred states picked, still show at least this many other top matches
+
+
+def top_with_preferred(ranked: pd.DataFrame, inputs: UserInputs) -> pd.DataFrame:
+    """Top metros by score, except that metros in the user's preferred states are always included and
+    listed first (still in score order). Others fill the list to top_n_metros, at least MIN_OTHER_MATCHES."""
+    if not inputs.prefer_states or "in_preferred_state" not in ranked:
+        return ranked.head(inputs.top_n_metros)
+    pref = ranked[ranked["in_preferred_state"]]
+    rest = ranked[~ranked["in_preferred_state"]]
+    n_rest = max(inputs.top_n_metros - len(pref), MIN_OTHER_MATCHES)
+    return pd.concat([pref, rest.head(n_rest)])
 
 
 def score_all_metros(metro, offices, state_taxes, local_taxes, salary_base, inputs: UserInputs,

@@ -15,12 +15,15 @@ class UserInputs:
     salary: float | None = None
     firms: tuple[str, ...] = FIRMS                 # firms the user is open to
 
-    # 1-5 importance per category (0 or missing = skip). Keys match criteria.yaml categories.
+    # 0-5 importance per category (0 or missing = left out of the score). Keys match criteria.yaml categories.
     weights: dict[str, float] = field(default_factory=dict)
 
     # Hard filters (None = no filter)
     no_state_income_tax: bool = False
     exclude_states: tuple[str, ...] = ()
+    # Soft preference (not a filter): metros with an eligible office in these states are always shown,
+    # listed first; their scores are unchanged. exclude_states wins if a state is in both.
+    prefer_states: tuple[str, ...] = ()
     max_rent: float | None = None                  # monthly, Zillow ZORI
     max_miles_to_office: float | None = 15.0      # hobby (OSM) data covers 15 mi from an office
     min_walk_index: float | None = None

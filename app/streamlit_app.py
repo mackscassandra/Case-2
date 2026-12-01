@@ -17,7 +17,25 @@ import pandas as pd
 import pydeck as pdk
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def _fresh_local_modules() -> None:
+    """Reload our own code (app/, recommender/) whenever any of its files changed since it was loaded.
+
+    Streamlit reloads a changed module but not the package that re-exports from it, so after a pull
+    `from recommender import UserInputs` could still return the old class (seen with prefer_states).
+    Dropping all of our modules from sys.modules when anything changed makes the imports below fresh."""
+    files = [*ROOT.glob("recommender/*.py"), *ROOT.glob("recommender/*.yaml"), *ROOT.glob("app/*.py")]
+    stamp = max((f.stat().st_mtime_ns for f in files), default=0)
+    if getattr(sys, "_case2_code_stamp", None) != stamp:
+        for name in [m for m in sys.modules if m in ("app", "recommender") or m.startswith(("app.", "recommender."))]:
+            del sys.modules[name]
+        sys._case2_code_stamp = stamp
+
+
+_fresh_local_modules()
 
 # Live preview pulls new code while the app runs. If a rerun lands mid-update (a file half written),
 # wait a moment and rerun instead of showing an error. Gives up after 3 tries so real bugs still surface.
@@ -46,12 +64,13 @@ except (ImportError, SyntaxError):
 st.set_page_config(page_title="Big 4 Firm & City Recommender", page_icon="🗺️", layout="wide")
 style.inject()
 
-FIRM_COLORS = {"Deloitte": [134, 188, 37], "PwC": [224, 48, 30], "EY": [255, 230, 0], "KPMG": [0, 51, 141]}
+# Map dots use the same (muted) firm colors as the legend and the office tags on cards.
+FIRM_COLORS = {f: [int(h[i:i + 2], 16) for i in (1, 3, 5)] for f, h in style.FIRM_DOT.items()}
 # Priority scale: every priority starts in the middle (3) so the user sets their own emphasis.
-LEVELS = {1: "Not important", 2: "Nice to have", 3: "Matters", 4: "Important", 5: "Top priority"}
+LEVELS = {0: "Leave out", 1: "Minor", 2: "Nice to have", 3: "Matters", 4: "Important", 5: "Top priority"}
 DEFAULT_LEVEL = 3
 TOP_N = 8                                         # compact cards make room for more matches
-MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 30, 15   # rent/walkability go to 30 mi; parks/cafés/bars data stops at 15
+MILES_MIN, MILES_MAX, MILES_DEFAULT = 5, 15, 15   # parks/cafés/nightlife data covers 15 mi around offices
 OSM_MILES = 15
 
 
@@ -94,7 +113,7 @@ STATES = sorted(tables["offices"]["state"].dropna().unique())
 def default_answers() -> dict:
     return {"service_line": SERVICE_LINES[0], "firms": list(FIRMS), "salary": 80_000,
             "weights": {k: DEFAULT_LEVEL for k in city_cats + hood_cats},
-            "no_tax": False, "exclude": [], "max_rent": 0, "max_miles": MILES_DEFAULT}
+            "no_tax": False, "exclude": [], "prefer": [], "max_rent": 0, "max_miles": MILES_DEFAULT}
 
 
 ss = st.session_state
@@ -112,6 +131,7 @@ def to_inputs(a: dict) -> UserInputs:
     return UserInputs(service_line=a["service_line"], firms=tuple(a["firms"]), salary=float(a["salary"]),
                       weights={k: float(v) for k, v in a["weights"].items() if v},
                       no_state_income_tax=a["no_tax"], exclude_states=tuple(a["exclude"]),
+                      prefer_states=tuple(s for s in a.get("prefer", []) if s not in a["exclude"]),
                       max_rent=float(a["max_rent"]) or None, max_miles_to_office=float(a["max_miles"]),
                       top_n_metros=TOP_N)
 
@@ -130,8 +150,8 @@ def about_you(p: str):
 
 def priority(label: str, k: str, p: str) -> int:
     """1-5 slider whose value reads as a level ("3 · Matters"), starting in the middle."""
-    v = int(A["weights"].get(k) or DEFAULT_LEVEL)
-    return st.select_slider(label, options=list(LEVELS), value=min(max(v, 1), 5), key=f"{p}w_{k}",
+    v = int(A["weights"].get(k, DEFAULT_LEVEL))
+    return st.select_slider(label, options=list(LEVELS), value=min(max(v, 0), 5), key=f"{p}w_{k}",
                             format_func=lambda n: f"{n} · {LEVELS[n]}")
 
 
@@ -150,14 +170,17 @@ def what_matters(p: str):
 
 def must_haves(p: str):
     A["no_tax"] = st.checkbox("Only states with no income tax on wages", A["no_tax"], key=f"{p}notax")
+    A["prefer"] = st.multiselect("States you'd like to live in", STATES, default=A.get("prefer", []), key=f"{p}pref",
+                                 help="Not a filter: cities in these states are always shown, listed first. "
+                                      "Their match scores aren't changed.")
     A["exclude"] = st.multiselect("States you won't live in", STATES, default=A["exclude"], key=f"{p}excl")
+    both = sorted(set(A["prefer"]) & set(A["exclude"]))
+    if both:
+        st.caption(f"{', '.join(both)} is in both lists; it stays excluded.")
     A["max_rent"] = st.number_input("Max monthly rent ($, 0 = no limit)", 0, 10_000, int(A["max_rent"]), 100,
                                     key=f"{p}rent")
     A["max_miles"] = st.slider("Max distance from the office (miles)", MILES_MIN, MILES_MAX, int(A["max_miles"]),
                                key=f"{p}miles")
-    if A["max_miles"] > OSM_MILES:
-        st.caption(f"Parks, cafés and nightlife data covers areas within {OSM_MILES} miles of any Big 4 office. "
-                   "Farther out, those show as no data and count as average in the neighborhood fit.")
 
 
 # ------------------------------------------------------------------ questionnaire
@@ -409,8 +432,11 @@ def metro_card(rank: int, r: dict, line: str):
         with st.container(key=f"sum_{code}"):
             # invisible button stretched over the summary: clicking anywhere on it shows this city on the map
             st.button(f"Show {m['cbsa_name']} on the map", key=f"pick_{code}", on_click=select, args=(code,))
+            pref = None
+            if m.get("in_preferred_state") and len(offs):
+                pref = ", ".join(sorted(set(offs["state"].dropna()) & set(A.get("prefer", []))))
             style.card_summary(rank, m["cbsa_name"], round(m["score"]), firms, line, stats, bars, saved,
-                               score_rank_pct(code))
+                               score_rank_pct(code), pref or None)
         with st.container(horizontal=True, gap="small"):
             st.button("Hide details" if is_open else "Show details", key=f"open_{code}", width="content",
                       icon=":material/expand_less:" if is_open else ":material/expand_more:",
@@ -491,7 +517,7 @@ def factor_rows(code: str):
         extra.append(f"Summer high {r['summer_high_f']:.0f}°F · winter low {r['winter_low_f']:.0f}°F")
     st.caption(" · ".join(extra + ["Bars compare this metro with all Big 4 office metros. Rent is the median of ZIPs "
                                    "within 15 miles of the offices; walkability and amenities describe the better "
-                                   "neighborhoods there (75th percentile). Ordered by your priority."]))
+                                   "neighborhoods there (75th percentile). Ordered by your priority; priorities set to 0 are left out."]))
 
 
 def offices_table(offs: pd.DataFrame, line: str):
@@ -597,8 +623,12 @@ def results_page():
         ss["view"] = "Your matches"
     if ss["view"] == "Saved results" and not n_saved:
         ss["view"] = "Your matches"
+    prefer = [s for s in A.get("prefer", []) if s not in A["exclude"]]
     style.topbar(ss["view"], [A["service_line"], firms, f"${A['salary']:,.0f} expected salary",
-                              f"Within {A['max_miles']} mi of the office"])
+                              f"Within {A['max_miles']} mi of the office"]
+                 + ([f"Prefers {', '.join(prefer)}"] if prefer else []))
+    if not any(A["weights"].values()):
+        st.info("Every priority is set to 0, so all cities score the same. Raise at least one in the sidebar.")
     if using_demo:
         st.warning("Showing demo data: the data pipeline hasn't been built on this computer.")
     if not A["firms"]:
