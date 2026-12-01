@@ -27,3 +27,7 @@ secondaryBackgroundColor = "#2C3B4D"
 textColor = "#EEE9DF"
 borderColor = "#3B4B5F"
 primaryColor = "#C8693F"
+
+# Don't send Streamlit usage statistics (the app also promises users that nothing is stored).
+[browser]
+gatherUsageStats = false
