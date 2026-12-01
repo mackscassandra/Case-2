@@ -182,8 +182,8 @@ def filter_metros(m: pd.DataFrame, inputs: UserInputs) -> pd.DataFrame:
 # ----------------------------------------------------------------- generic scorer
 def score_table(df: pd.DataFrame, level: str, inputs: UserInputs, group: str | None = None) -> pd.DataFrame:
     """Add cat_<category> (0-100), imputed_<category>, score, reasons and skipped categories."""
-    labels, crits = load_criteria()
-    crits = [c for c in crits if c.level == level and c.column in df.columns]
+    labels, all_crits = load_criteria()     # parse criteria.yaml once per call (was once per category: slow)
+    crits = [c for c in all_crits if c.level == level and c.column in df.columns]
     out = df.copy()
     by_cat: dict[str, list[Criterion]] = {}
     for c in crits:
@@ -203,7 +203,7 @@ def score_table(df: pd.DataFrame, level: str, inputs: UserInputs, group: str | N
 
     weights = {k: v for k, v in inputs.weights.items() if v and k in by_cat}
     wanted_here = {k for k, v in inputs.weights.items() if v and k in labels and
-                   any(c.category == k and c.level == level for c in load_criteria()[1])}
+                   any(c.category == k and c.level == level for c in all_crits)}
     skipped = sorted(wanted_here - {k for k in weights if f"cat_{k}" in out})
     used = {k: v for k, v in weights.items() if f"cat_{k}" in out}
     if used:
