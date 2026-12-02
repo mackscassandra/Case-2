@@ -59,7 +59,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 ## Data attribution
 
-Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey (self-reported; owner's name to be added, see docs/salary_sources.md).
+Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey run by Big 4 Transparency (self-reported; see docs/salary_sources.md).
 
 ## Data notes
 - **ZIP rent (`rent_est`)**: Zillow publishes rent for only about half the ZIPs in Big 4 metros, so gaps are filled from Census rent scaled to Zillow's level. Why, how accurate it is, and the alternatives we rejected: [docs/rent_estimate.md](docs/rent_estimate.md).
