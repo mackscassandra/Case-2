@@ -5,7 +5,7 @@ A web app that recommends a Big 4 firm, office, metro and neighborhood to soon-t
 ## Quick start
 
 ```bash
-git clone <this repo> && cd big4-recommender
+git clone https://github.com/mackscassandra/Case-2.git && cd Case-2
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env        # then paste in your free API keys
@@ -34,7 +34,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | 03 | BEA Regional Price Parities (cost of living, US = 100) | metro + state | `bea_rpp_cbsa`, `bea_rpp_state` |
 | 04 | BLS OEWS wages, Accountants & Auditors (13-2011) | metro | `bls_accountant_wages_cbsa` |
 | 05 | Zillow ZORI rent + ZHVI home values | ZIP | `zillow_zip` |
-| 06 | 2024 presidential results (display only) | county | `elections_county` |
+| 06 | 2024 presidential results (display only; unused after the data-gathering stage: not scored, not shown in the app) | county | `elections_county` |
 | 08 | EPA National Walkability Index | block group → ZIP | `epa_walkability_zip` |
 | 09 | OpenStreetMap: cafes, restaurants, bars, gyms, sports centres, parks, dog parks, nature reserves, hiking trails, culture (cinemas, theatres, museums), childcare | ZIP | `osm_points`, `osm_amenities_zip` (+ `.csv`) |
 | 11 | FBI Crime Data Explorer (violent + property) | police agency → metro | `fbi_crime_agency` |
@@ -59,7 +59,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 
 ## Data attribution
 
-Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey (self-reported; owner's name to be added, see docs/salary_sources.md).
+Census Bureau, BEA, BLS, FBI, EPA, NOAA, USGS PAD-US (public domain); Zillow Research; © OpenStreetMap contributors (ODbL); Dewey / WageScape job postings; PolicyEngine-US (state income tax); crowd-sourced Big 4 salary survey run by Big 4 Transparency (self-reported; see docs/salary_sources.md).
 
 ## Data notes
 - **ZIP rent (`rent_est`)**: Zillow publishes rent for only about half the ZIPs in Big 4 metros, so gaps are filled from Census rent scaled to Zillow's level. Why, how accurate it is, and the alternatives we rejected: [docs/rent_estimate.md](docs/rent_estimate.md).

@@ -194,8 +194,10 @@ def main():
     z = load("geo_zcta", ["zcta", "land_sqmi", "lat", "lon", "county_fips", "state", "cbsa_code"])
     if z is None:
         raise SystemExit("Run 01_geography.py first")
-    for name in ["acs_zcta", "zillow_zip", "epa_walkability_zip", "osm_amenities_zip", "google_cafes_zip"]:
+    for name in ["acs_zcta", "zillow_zip", "epa_walkability_zip", "osm_amenities_zip"]:
         z = join(z, load(name), "zcta")
+    # Political data: gathered in the data stage (06_elections.py) but unused afterwards. The app
+    # neither scores nor displays it (scoring refuses political columns, see recommender/criteria.py).
     for name in ["elections_county"]:
         z = join(z, load(name), "county_fips")
     for name in ["bea_rpp_cbsa", "bls_accountant_wages_cbsa"]:
@@ -209,9 +211,9 @@ def main():
         m = join(m, load(name), "cbsa_code")
     m = join(m, crime_by_metro(z), "cbsa_code")
     m = join(m, nearby_by_metro(z), "cbsa_code")
-    # TODO: join acs_offices (from 12_census_offices.py) here. It is long-format
-    #   (office x acs_year x level), so first pick the latest acs_year and level="tract",
-    #   then aggregate per cbsa_code (needs cbsa_code on each office; it is a column in
+    # Note: acs_offices (12_census_offices.py) is deliberately not joined here; the app does not
+    #   use it yet. It is long-format (office x acs_year x level). To add it, pick the latest
+    #   acs_year and level="tract", then aggregate per cbsa_code (a column in
     #   data/manual/big4_offices.csv) or join on county_fips.
     save(m, "metro_features")
 
