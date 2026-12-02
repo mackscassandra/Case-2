@@ -1,5 +1,7 @@
 """2024 presidential results by county (display-only layer; not used in scoring).
 
+Unused after the data-gathering stage: the app neither scores nor displays this table.
+
 Source: tonmcg/US_County_Level_Election_Results_08-24 on GitHub (compiled from
 state and media results). Cross-check against MIT Election Data + Science Lab
 (https://electionlab.mit.edu/data) before the final demo. No key needed.

@@ -34,7 +34,7 @@ The first run creates `.venv` and installs what the app needs; later runs start 
 | 03 | BEA Regional Price Parities (cost of living, US = 100) | metro + state | `bea_rpp_cbsa`, `bea_rpp_state` |
 | 04 | BLS OEWS wages, Accountants & Auditors (13-2011) | metro | `bls_accountant_wages_cbsa` |
 | 05 | Zillow ZORI rent + ZHVI home values | ZIP | `zillow_zip` |
-| 06 | 2024 presidential results (display only) | county | `elections_county` |
+| 06 | 2024 presidential results (display only; unused after the data-gathering stage: not scored, not shown in the app) | county | `elections_county` |
 | 08 | EPA National Walkability Index | block group → ZIP | `epa_walkability_zip` |
 | 09 | OpenStreetMap: cafes, restaurants, bars, gyms, sports centres, parks, dog parks, nature reserves, hiking trails, culture (cinemas, theatres, museums), childcare | ZIP | `osm_points`, `osm_amenities_zip` (+ `.csv`) |
 | 11 | FBI Crime Data Explorer (violent + property) | police agency → metro | `fbi_crime_agency` |
