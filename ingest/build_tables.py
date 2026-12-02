@@ -209,9 +209,9 @@ def main():
         m = join(m, load(name), "cbsa_code")
     m = join(m, crime_by_metro(z), "cbsa_code")
     m = join(m, nearby_by_metro(z), "cbsa_code")
-    # TODO: join acs_offices (from 12_census_offices.py) here. It is long-format
-    #   (office x acs_year x level), so first pick the latest acs_year and level="tract",
-    #   then aggregate per cbsa_code (needs cbsa_code on each office; it is a column in
+    # Note: acs_offices (12_census_offices.py) is deliberately not joined here; the app does not
+    #   use it yet. It is long-format (office x acs_year x level). To add it, pick the latest
+    #   acs_year and level="tract", then aggregate per cbsa_code (a column in
     #   data/manual/big4_offices.csv) or join on county_fips.
     save(m, "metro_features")
 
